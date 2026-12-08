@@ -93,7 +93,7 @@ def test_random_turn_every_foot():
     assert arbiter.step(state)[0] == 'drive_forward'
     state.pose.odometer = FEET_TO_METERS + 0.01
     winner, command = arbiter.step(state)
-    target = arbiter.behaviors[4].turner.target
+    target = next(b for b in arbiter.behaviors if b.name == 'random_turn').turner.target
     if target is None:                     # angle was within tolerance
         assert winner == 'drive_forward'
     else:

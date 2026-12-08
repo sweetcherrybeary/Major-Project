@@ -29,6 +29,11 @@ reactive_controller:
     random_turn_max_deg: 15.0
     halt_hold_time: 1.0
 
+    # FollowPath (major project): see behaviors.py for the defaults.
+    follow_speed: 0.2
+    follow_goal_tolerance: 0.3
+    follow_stuck_time: 8.0
+
 occupancy_mapper:
   ros__parameters:
     cmd_vel_stamped: true

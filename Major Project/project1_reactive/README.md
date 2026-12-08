@@ -111,3 +111,61 @@ Mapping runs in parallel in its own node and never moves the robot.
 * Keyboard control uses the `teleop_twist_keyboard` package, unmodified.
 * The remaining code was written for this project with the help of an AI
   assistant (Claude, Anthropic); state this per your course's AI policy.
+
+## Major project: adaptive tour scheduling
+
+The robot gives a timed tour: it chooses which stops to visit, in what order
+and with which talk length, and replans when crowds, delays or a blocked hall
+put it behind. A deliberative layer (pure Python, `project1_reactive/tour/`)
+sits on top of the reactive behaviors; a new FollowPath behavior (priority 5)
+drives along its waypoints while Halt, Teleop, Escape and Avoid still win.
+
+| Path | What it is |
+| --- | --- |
+| `config/building.yaml` | Gazebo tour building: walls, hall segments, stops, values, talk times |
+| `config/building_lab.yaml` | Physical lab course (template: replace with measured values) |
+| `config/tour_params.yaml`, `config/tour_params_robot.yaml` | Tour manager settings (Gazebo / robot) |
+| `project1_reactive/tour/building.py` | Building loader and inflated planning grid |
+| `project1_reactive/tour/astar.py` | A*, Dijkstra travel-time model with per-hall slowdowns |
+| `project1_reactive/tour/scheduler.py` | Orienteering scheduler: greedy insertion, 2-opt, talk extension |
+| `project1_reactive/tour/time_monitor.py` | Slack, modes (ahead / on track / behind / critical), leg-time learning |
+| `project1_reactive/tour/policies.py` | Fixed, adaptive and naive policies (same events in sim and ROS) |
+| `project1_reactive/tour/sim.py` | Headless simulator with seeded delays, crowds and blockages |
+| `project1_reactive/behaviors.py` | + `FollowPathBehavior` (waypoints, stuck detection, hold for talks) |
+| `project1_reactive/tour_manager.py` | ROS node: runs a tour, logs to `~/tour_logs` |
+| `project1_reactive/disruption_injector.py` | ROS node: spawns the seeded blockages in Gazebo |
+| `launch/tour_sim.launch.py`, `launch/tour_robot.launch.py` | Gazebo tour / physical robot tour |
+| `tools/run_experiments.py`, `tools/analyze.py` | 180-run experiment and its statistics and figures |
+| `tools/calibrate.py`, `tools/optimality_gap.py` | Building calibration, scheduler vs brute force |
+| `results/` | Raw logs, `summary.md` and figures of the test-seed experiment |
+
+### Headless experiments (no ROS needed, about 1 minute)
+
+    cd <package folder>
+    python3 tools/run_experiments.py --seeds 1-10 --out /tmp/tune   # tuning seeds only
+    python3 tools/run_experiments.py                                # test seeds 101-130
+    python3 tools/analyze.py                                        # results/summary.md + figures
+    python3 tools/optimality_gap.py --instances 50
+    python3 -m pytest test -q
+
+Parameters were tuned on seeds 1-10 only and frozen before running 101-130.
+
+### Gazebo tour
+
+    ros2 launch project1_reactive tour_sim.launch.py policy:=adaptive budget_min:=30 seed:=102
+    ros2 launch project1_reactive tour_sim.launch.py policy:=fixed budget_min:=30 seed:=102
+
+The tour clock runs 3x faster than the wall clock (a 30-minute tour takes 10
+minutes). RViz shows the stops, the planned route (`tour/planned_route`) and a
+status line (`tour/markers`); `ros2 topic echo /tour/event` shows each replan.
+After editing `building.yaml`, regenerate the world: `python3 tools/make_world.py`.
+
+### Physical robot tour
+
+1. Measure the course and edit `config/building_lab.yaml`; check it with
+   `python3 tools/calibrate.py config/building_lab.yaml`. Rebuild.
+2. Stand the robot on the taped start mark, facing the start heading.
+3. `ros2 launch project1_reactive tour_robot.launch.py policy:=adaptive namespace:=/<ns>`
+4. `ros2 topic pub --once /<ns>/tour/start std_msgs/msg/Empty`
+
+Keep keyboard teleop open (`k` stops the robot). Logs go to `~/tour_logs`.

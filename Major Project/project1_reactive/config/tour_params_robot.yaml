@@ -1,0 +1,14 @@
+# Tour manager settings for the PHYSICAL TurtleBot 4 (launch/tour_robot.launch.py).
+# Stand the robot on the taped start mark (start_x/y/yaw in building_lab.yaml
+# coordinates) before the tour starts: frame_mode "here" ties odometry to it.
+
+/**/tour_manager:
+  ros__parameters:
+    policy: adaptive
+    budget_min: 18.0           # TUNE with tools/calibrate.py config/building_lab.yaml
+    time_scale: 0.0            # 0 = use building_lab.yaml
+    frame_mode: here
+    auto_start: false          # start by hand: ros2 topic pub --once tour/start std_msgs/msg/Empty
+    start_delay_s: 3.0
+    tick_s: 5.0
+    log_dir: ~/tour_logs

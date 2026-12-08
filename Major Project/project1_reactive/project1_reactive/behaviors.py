@@ -1,5 +1,5 @@
 """
-The six reactive behaviors, in priority order (1 = highest).
+The reactive behaviors, in priority order (1 = highest).
 
 1. ``HaltBehavior``        -- stop when a bumper reports a collision.
 2. ``TeleopBehavior``      -- obey keyboard commands from a human.
@@ -7,9 +7,12 @@ The six reactive behaviors, in priority order (1 = highest).
                               obstacles within 1 ft; a fixed action pattern.
 4. ``AvoidBehavior``       -- turn away from asymmetric obstacles within
                               1 ft; a reflex.
-5. ``RandomTurnBehavior``  -- turn by a random angle in [-15, 15] deg after
+5. ``FollowPathBehavior``  -- steer along the tour manager's waypoints
+                              (major project). With no path it passes, so the
+                              robot wanders exactly as in Projects 1 and 2.
+6. ``RandomTurnBehavior``  -- turn by a random angle in [-15, 15] deg after
                               every 1 ft of forward travel.
-6. ``DriveForwardBehavior`` -- drive straight ahead.
+7. ``DriveForwardBehavior`` -- drive straight ahead.
 
 Every behavior has the same interface (see ``Behavior``): ``update`` looks at
 the shared ``SensorState`` and either returns a ``VelocityCommand`` (it wants
@@ -19,6 +22,7 @@ decides which request is sent to the wheels.
 This module contains no ROS code, so the behaviors can be unit tested alone.
 """
 
+from collections import deque
 from dataclasses import dataclass, field
 import math
 import random
@@ -260,6 +264,175 @@ class AvoidBehavior(Behavior):
         self.direction = 0
 
 
+class FollowPathBehavior(Behavior):
+    """
+    Priority 5: follow a list of waypoints (odometry frame) to a tour stop.
+
+    * Advances to the next waypoint within ``waypoint_tolerance`` and reports
+      ``arrived`` within ``goal_tolerance`` of the last one. After arriving it
+      turns to the talk heading (if given) and then holds still until a new
+      path or a cancel arrives, so the robot stands still during the talk.
+    * Heading error above ``rotate_above_deg``: turn in place until it drops
+      below ``rotate_below_deg``; otherwise drive, slower for larger errors
+      and near the goal.
+    * Escape, Avoid and Halt still win whenever they fire. After an Escape
+      turn the behavior simply re-aims at its waypoint on the next cycle.
+    * Stuck: no progress of ``progress_distance`` toward the goal for
+      ``stuck_time`` seconds, or a reflex (escape/avoid/halt) in control for
+      more than ``obstructed_share`` of the last ``obstructed_window``
+      seconds. The path is dropped and ``status`` becomes ``stuck``; the tour
+      manager then marks the hall blocked and sends a new path.
+
+    The ROS controller calls ``observe(winner, now)`` after every arbiter
+    step so the behavior can see when the reflexes are in control.
+    """
+
+    name = 'follow_path'
+
+    def __init__(self, speed=0.2, min_speed=0.05, turn_gain=1.5, max_turn=1.0,
+                 waypoint_tolerance=0.2, goal_tolerance=0.3,
+                 rotate_above_deg=35.0, rotate_below_deg=20.0, slow_radius=0.5,
+                 final_turn=True, final_yaw_tolerance_deg=10.0,
+                 stuck_time=8.0, progress_distance=0.1,
+                 obstructed_window=10.0, obstructed_share=0.6):
+        """Store the speeds (m/s, rad/s), tolerances (m, deg) and stuck rules (s)."""
+        self.speed = speed
+        self.min_speed = min_speed
+        self.turn_gain = turn_gain
+        self.max_turn = max_turn
+        self.waypoint_tolerance = waypoint_tolerance
+        self.goal_tolerance = goal_tolerance
+        self.rotate_above = math.radians(rotate_above_deg)
+        self.rotate_below = math.radians(rotate_below_deg)
+        self.slow_radius = slow_radius
+        self.final_turn = final_turn
+        self.final_yaw_tolerance = math.radians(final_yaw_tolerance_deg)
+        self.stuck_time = stuck_time
+        self.progress_distance = progress_distance
+        self.obstructed_window = obstructed_window
+        self.obstructed_share = obstructed_share
+        self.cancel()
+
+    # -- commands from the tour manager ---------------------------------
+    def set_path(self, points, final_yaw=None, path_id=0.0):
+        """Start following ``points`` [(x, y), ...] in the odometry frame."""
+        self.cancel()
+        if not points:
+            return
+        self.path = [tuple(p) for p in points]
+        self.final_yaw = final_yaw
+        self.path_id = path_id
+        self.status = 'moving'
+
+    def cancel(self):
+        """Drop the path and go idle (the robot wanders again)."""
+        self.path = []
+        self.index = 0
+        self.final_yaw = None
+        self.path_id = 0.0
+        self.status = 'idle'
+        self.rotating = False
+        self.best_remaining = math.inf
+        self.last_progress_time = None
+        self.history = deque()
+        self.obstructed_s = 0.0
+        self.dist_to_goal = math.nan
+
+    @property
+    def active(self):
+        """Return True while following or holding a path."""
+        return self.status in ('moving', 'arrived')
+
+    # -- helpers --------------------------------------------------------
+    def remaining_distance(self, x, y):
+        """Distance from (x, y) along the rest of the path to the goal."""
+        if not self.path:
+            return 0.0
+        px, py = self.path[self.index]
+        total = math.hypot(px - x, py - y)
+        for (ax, ay), (bx, by) in zip(self.path[self.index:], self.path[self.index + 1:]):
+            total += math.hypot(bx - ax, by - ay)
+        return total
+
+    def observe(self, winner, now):
+        """Record which behavior won this cycle (for the obstruction rule)."""
+        if self.status != 'moving':
+            return
+        self.history.append((now, winner in ('escape', 'avoid', 'halt')))
+        while self.history and now - self.history[0][0] > self.obstructed_window:
+            self.history.popleft()
+        span = now - self.history[0][0] if self.history else 0.0
+        blocked = sum(1 for _, b in self.history if b)
+        share = blocked / len(self.history) if self.history else 0.0
+        self.obstructed_s = share * span
+        if winner == 'teleop':
+            self.last_progress_time = now      # a person is driving: not stuck
+        if span >= 0.9 * self.obstructed_window and share >= self.obstructed_share:
+            self._stuck()
+
+    def _stuck(self):
+        """Give up on the path and report stuck."""
+        path_id = self.path_id
+        self.cancel()
+        self.status = 'stuck'
+        self.path_id = path_id
+
+    # -- the behavior ---------------------------------------------------
+    def update(self, state):
+        """Steer toward the current waypoint, or hold still after arriving."""
+        if self.status == 'arrived':
+            return self._hold(state)
+        if self.status != 'moving':
+            return None
+        pose = state.pose
+        x, y, yaw = pose.x, pose.y, pose.yaw
+        last = len(self.path) - 1
+        while self.index < last and math.hypot(self.path[self.index][0] - x,
+                                               self.path[self.index][1] - y) \
+                < self.waypoint_tolerance:
+            self.index += 1
+        remaining = self.remaining_distance(x, y)
+        self.dist_to_goal = remaining
+        if self.index == last and math.hypot(self.path[last][0] - x,
+                                             self.path[last][1] - y) < self.goal_tolerance:
+            self.status = 'arrived'
+            return self._hold(state)
+
+        # Stuck rule 1: no progress toward the goal.
+        if self.last_progress_time is None or remaining < self.best_remaining - \
+                self.progress_distance:
+            self.best_remaining = remaining
+            self.last_progress_time = state.now
+        elif state.now - self.last_progress_time > self.stuck_time:
+            self._stuck()
+            return None
+
+        tx, ty = self.path[self.index]
+        error = wrap_angle(math.atan2(ty - y, tx - x) - yaw)
+        if self.rotating and abs(error) < self.rotate_below:
+            self.rotating = False
+        elif not self.rotating and abs(error) > self.rotate_above:
+            self.rotating = True
+        turn = max(-self.max_turn, min(self.max_turn, self.turn_gain * error))
+        if self.rotating:
+            return VelocityCommand(0.0, turn)
+        speed = self.speed * max(0.0, math.cos(error))
+        if remaining < self.slow_radius:
+            speed *= max(remaining / self.slow_radius, 0.3)
+        return VelocityCommand(max(speed, self.min_speed), turn)
+
+    def _hold(self, state):
+        """After arrival: turn to the talk heading, then stand still."""
+        if self.final_turn and self.final_yaw is not None:
+            error = wrap_angle(self.final_yaw - state.pose.yaw)
+            if abs(error) > self.final_yaw_tolerance:
+                turn = max(-self.max_turn, min(self.max_turn, self.turn_gain * error))
+                if abs(turn) < 0.3:
+                    turn = math.copysign(0.3, error)
+                return VelocityCommand(0.0, turn)
+        return STOP
+
+
 class RandomTurnBehavior(Behavior):
     """Priority 5: after each 1 ft of forward travel, turn by U(-15, 15) deg."""
 
@@ -312,7 +485,7 @@ class DriveForwardBehavior(Behavior):
 
 def build_behaviors(params, rng=None):
     """
-    Create the six behaviors in priority order.
+    Create the seven behaviors in priority order.
 
     ``params`` is a dict of settings (see ``DEFAULT_PARAMS``); missing keys
     use the defaults. Returns (behaviors, detector).
@@ -343,6 +516,16 @@ def build_behaviors(params, rng=None):
                        jitter=math.radians(p['escape_jitter_deg'])),
         AvoidBehavior(detector, turn_speed=p['avoid_turn_speed'],
                       hysteresis=p['avoid_hysteresis']),
+        FollowPathBehavior(
+            speed=p['follow_speed'], turn_gain=p['follow_turn_gain'],
+            max_turn=p['follow_max_turn'],
+            waypoint_tolerance=p['follow_waypoint_tolerance'],
+            goal_tolerance=p['follow_goal_tolerance'],
+            rotate_above_deg=p['follow_rotate_above_deg'],
+            rotate_below_deg=p['follow_rotate_below_deg'],
+            stuck_time=p['follow_stuck_time'],
+            obstructed_window=p['follow_obstructed_window'],
+            obstructed_share=p['follow_obstructed_share']),
         RandomTurnBehavior(make_turner(), rng,
                            step_distance=p['random_turn_step'],
                            max_angle=math.radians(p['random_turn_max_deg'])),
@@ -374,4 +557,15 @@ DEFAULT_PARAMS = {
     'min_turn_speed': 0.3,              # rad/s; slowest end-of-turn speed
     'turn_tolerance_deg': 3.0,          # a turn ends within this many degrees
     'turn_timeout_factor': 3.0,         # x nominal turn time; 0 = no limit
+    # Added for the major project (FollowPath).
+    'follow_speed': 0.2,                # m/s
+    'follow_turn_gain': 1.5,            # rad/s per rad of heading error
+    'follow_max_turn': 1.0,             # rad/s
+    'follow_waypoint_tolerance': 0.2,   # m
+    'follow_goal_tolerance': 0.3,       # m
+    'follow_rotate_above_deg': 35.0,    # turn in place above this heading error
+    'follow_rotate_below_deg': 20.0,    # ... until it drops below this
+    'follow_stuck_time': 8.0,           # s without 0.1 m of progress = stuck
+    'follow_obstructed_window': 10.0,   # s
+    'follow_obstructed_share': 0.6,     # reflexes in control this share = stuck
 }

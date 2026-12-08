@@ -7,7 +7,7 @@ package_name = 'project1_reactive'
 
 setup(
     name=package_name,
-    version='2.0.0',
+    version='3.0.0',
     packages=find_packages(exclude=['test']),
     data_files=[
         ('share/ament_index/resource_index/packages',
@@ -22,13 +22,15 @@ setup(
     zip_safe=True,
     maintainer='Colin',
     maintainer_email='coliniswhat897@gmail.com',
-    description='CS 4023/5023 Projects 1-2: reactive TurtleBot 4 with mapping.',
+    description='CS 4023/5023: reactive TurtleBot 4 with mapping and adaptive tour scheduling.',
     license='Apache-2.0',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
             'reactive_controller = project1_reactive.reactive_controller:main',
             'occupancy_mapper = project1_reactive.occupancy_mapper:main',
+            'tour_manager = project1_reactive.tour_manager:main',
+            'disruption_injector = project1_reactive.disruption_injector:main',
         ],
     },
 )

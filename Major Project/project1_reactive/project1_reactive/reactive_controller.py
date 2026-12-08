@@ -23,8 +23,17 @@ Project 2 (physical robot) changes:
 * The Create 3's built-in bump reflexes are switched off at start-up, so
   that our halt behavior, not the base, decides what happens on contact.
 * Ctrl+C sends a final stop command before the node exits.
+
+Major project changes:
+
+* A FollowPath behavior (priority 5) follows waypoints received on
+  ``tour/goal_path`` (nav_msgs/Path, odometry frame; an empty path cancels).
+* Its state is published on ``tour/nav_status`` as JSON at 2 Hz and on every
+  change: ``{"state": "idle|moving|arrived|stuck", "wp": 3,
+  "dist_to_goal": 1.2, "obstructed_s": 4.0, "path_id": 12.5}``.
 """
 
+import json
 import math
 import random
 import time
@@ -32,7 +41,7 @@ import time
 from geometry_msgs.msg import Twist, TwistStamped
 from irobot_create_msgs.action import Undock
 from irobot_create_msgs.msg import DockStatus, HazardDetection, HazardDetectionVector
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import Odometry, Path
 from project1_reactive.arbiter import PriorityArbiter
 from project1_reactive.behaviors import build_behaviors, SensorState, VelocityCommand
 from project1_reactive.geometry import LidarMount, yaw_from_quaternion
@@ -96,6 +105,19 @@ PARAMETERS = {
     'disable_reflexes': True,           # turn off the Create 3 bump reflexes
     'motion_control_node': 'motion_control',
     'log_clearances': False,            # log left/right clearances at 2 Hz
+    # Added for the major project (FollowPath).
+    'goal_path_topic': 'tour/goal_path',
+    'nav_status_topic': 'tour/nav_status',
+    'follow_speed': 0.2,
+    'follow_turn_gain': 1.5,
+    'follow_max_turn': 1.0,
+    'follow_waypoint_tolerance': 0.2,
+    'follow_goal_tolerance': 0.3,
+    'follow_rotate_above_deg': 35.0,
+    'follow_rotate_below_deg': 20.0,
+    'follow_stuck_time': 8.0,
+    'follow_obstructed_window': 10.0,
+    'follow_obstructed_share': 0.6,
 }
 
 BEHAVIOR_SETTINGS = (
@@ -103,7 +125,10 @@ BEHAVIOR_SETTINGS = (
     'symmetry_tolerance', 'forward_speed', 'turn_speed', 'escape_turn_deg',
     'escape_jitter_deg', 'random_turn_step', 'random_turn_max_deg', 'halt_hold_time',
     'teleop_timeout', 'self_filter_margin', 'outlier_beams', 'avoid_turn_speed',
-    'avoid_hysteresis', 'min_turn_speed', 'turn_tolerance_deg', 'turn_timeout_factor')
+    'avoid_hysteresis', 'min_turn_speed', 'turn_tolerance_deg', 'turn_timeout_factor',
+    'follow_speed', 'follow_turn_gain', 'follow_max_turn', 'follow_waypoint_tolerance',
+    'follow_goal_tolerance', 'follow_rotate_above_deg', 'follow_rotate_below_deg',
+    'follow_stuck_time', 'follow_obstructed_window', 'follow_obstructed_share')
 
 
 class ReactiveController(Node):
@@ -128,6 +153,9 @@ class ReactiveController(Node):
         settings['mount'] = self.mount
         behaviors, self.detector = build_behaviors(settings, rng)
         self.arbiter = PriorityArbiter(behaviors)
+        self.follow = next(b for b in behaviors if b.name == 'follow_path')
+        self.last_nav_status = None
+        self.last_nav_publish = 0.0
         self.state = SensorState()
         self.last_winner = None
         self.clearance_filter = ClearanceFilter(p['scan_filter_window'])
@@ -137,6 +165,7 @@ class ReactiveController(Node):
         cmd_type = TwistStamped if p['cmd_vel_stamped'] else Twist
         self.cmd_pub = self.create_publisher(cmd_type, p['cmd_vel_topic'], 10)
         self.behavior_pub = self.create_publisher(String, 'active_behavior', 10)
+        self.nav_status_pub = self.create_publisher(String, p['nav_status_topic'], 10)
 
         # Subscribers
         sensor_qos = qos_profile_sensor_data
@@ -146,6 +175,7 @@ class ReactiveController(Node):
                                  self.on_hazards, sensor_qos)
         teleop_type = TwistStamped if p['teleop_stamped'] else Twist
         self.create_subscription(teleop_type, p['teleop_topic'], self.on_teleop, 10)
+        self.create_subscription(Path, p['goal_path_topic'], self.on_goal_path, 10)
 
         # Undocking at start-up
         self.ready = not p['auto_undock']
@@ -215,6 +245,37 @@ class ReactiveController(Node):
         twist = msg.twist if hasattr(msg, 'twist') else msg
         self.state.teleop_command = VelocityCommand(twist.linear.x, twist.angular.z)
         self.state.teleop_time = time.monotonic()
+
+    def on_goal_path(self, msg):
+        """Follow a new path (odometry frame); an empty path cancels."""
+        path_id = msg.header.stamp.sec + 1e-9 * msg.header.stamp.nanosec
+        if not msg.poses:
+            self.follow.cancel()
+            self.get_logger().info('Path cancelled.')
+        else:
+            points = [(ps.pose.position.x, ps.pose.position.y) for ps in msg.poses]
+            q = msg.poses[-1].pose.orientation
+            final_yaw = None
+            if abs(q.w) + abs(q.z) > 1e-6:
+                final_yaw = yaw_from_quaternion(q.x, q.y, q.z, q.w)
+            self.follow.set_path(points, final_yaw, path_id)
+            self.get_logger().info(f'New path: {len(points)} waypoints.')
+        self.publish_nav_status(force=True)
+
+    def publish_nav_status(self, force=False):
+        """Publish FollowPath's state (2 Hz, and at once when it changes)."""
+        f = self.follow
+        status = {'state': f.status, 'wp': f.index,
+                  'dist_to_goal': None if math.isnan(f.dist_to_goal) else
+                  round(f.dist_to_goal, 3),
+                  'obstructed_s': round(f.obstructed_s, 2), 'path_id': f.path_id}
+        now = time.monotonic()
+        changed = self.last_nav_status is None or \
+            status['state'] != self.last_nav_status['state']
+        if force or changed or now - self.last_nav_publish >= 0.5:
+            self.nav_status_pub.publish(String(data=json.dumps(status)))
+            self.last_nav_status = status
+            self.last_nav_publish = now
 
     def on_dock_status(self, msg):
         """Remember whether the robot is on its dock."""
@@ -301,6 +362,8 @@ class ReactiveController(Node):
         self.state.bumper_pressed = (
             self.state.now - self.state.last_bump_time < self.params['bump_timeout'])
         winner, command = self.arbiter.step(self.state)
+        self.follow.observe(winner, self.state.now)
+        self.publish_nav_status()
         self.publish_command(command)
         self.state.pose.update_from_command(command.linear, command.angular, self.state.now)
         if winner != self.last_winner:

@@ -49,6 +49,15 @@
 
     log_clearances: false          # true while tuning: logs left/right clearances
 
+    # --- FollowPath (major project) ---
+    follow_speed: 0.15             # TUNE: match forward_speed
+    follow_max_turn: 0.8           # TUNE
+    follow_waypoint_tolerance: 0.2
+    follow_goal_tolerance: 0.3     # TUNE: raise if the robot circles a stop
+    follow_stuck_time: 10.0        # TUNE: s without 0.1 m of progress = stuck
+    follow_obstructed_window: 10.0
+    follow_obstructed_share: 0.6   # TUNE: raise if halls get reported blocked falsely
+
 /**/occupancy_mapper:
   ros__parameters:
     cmd_vel_stamped: true

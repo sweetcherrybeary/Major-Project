@@ -1,0 +1,72 @@
+# building_lab.yaml — the cardboard course for the PHYSICAL TurtleBot 4 (plan, Section 10.2)
+#
+# TEMPLATE: replace every coordinate with your MEASURED course, then run
+#     python3 tools/calibrate.py config/building_lab.yaml
+#     python3 tools/check_widths.py --building config/building_lab.yaml   (if supported)
+#
+# Units: meters, radians, tour seconds. Origin (0, 0) = the south-west inside corner
+# of the course; +x east, +y north; yaw 0 faces east. Same format as building.yaml.
+#
+# Layout (6.0 x 4.5 m): a 1.5 m hall around two small islands (tables or boxes
+# wrapped in cardboard), with a 1.5 m cross-hall between them, so every hall
+# segment has a detour.
+#
+#        NW ---- H_N1 ---- N ---- H_N2 ---- NE
+#        |                 |                 |
+#       H_W    island A   H_X   island B    H_E
+#        |                 |                 |
+#        SW ---- H_S1 ---- S ---- H_S2 ---- SE
+#
+# Walls must be at least 0.3 m tall (the lidar is about 0.2 m up); the blockage
+# box at least 0.4 m tall and as wide as the hall.
+
+name: lab_course
+version: 0
+
+time_scale: 6            # tour seconds per wall second: an 18-min tour = 3 wall min
+robot_speed_mps: 0.12    # effective speed incl. turns (robot_params forward_speed 0.15)
+turn_overhead_s: 12      # tour seconds per stop (slowing, turning to the talk heading)
+reserve_fraction: 0.03
+grid_resolution_m: 0.05
+inflation_m: 0.25        # robot radius 0.17 m + 0.08 m margin
+
+budgets_min: [18]        # the demo budget, in tour minutes
+
+bounds: {x_min: 0.0, y_min: 0.0, x_max: 6.0, y_max: 4.5}
+
+walls:
+  - {id: outer_south, rect: [0.0, 0.0, 6.0, 0.05]}
+  - {id: outer_north, rect: [0.0, 4.45, 6.0, 4.5]}
+  - {id: outer_west,  rect: [0.0, 0.0, 0.05, 4.5]}
+  - {id: outer_east,  rect: [5.95, 0.0, 6.0, 4.5]}
+  - {id: island_a,    rect: [1.5, 1.5, 2.25, 3.0]}
+  - {id: island_b,    rect: [3.75, 1.5, 4.5, 3.0]}
+
+junctions:
+  SW: [0.75, 0.75]
+  S:  [3.0, 0.75]
+  SE: [5.25, 0.75]
+  NW: [0.75, 3.75]
+  N:  [3.0, 3.75]
+  NE: [5.25, 3.75]
+
+segments:
+  - {id: H_S1, from: SW, to: S,  area: [0.05, 0.05, 3.0, 1.5],  block: [1.9, 0.05, 2.1, 1.5]}
+  - {id: H_S2, from: S,  to: SE, area: [3.0, 0.05, 5.95, 1.5],  block: [4.6, 0.05, 4.8, 1.5]}
+  - {id: H_N1, from: NW, to: N,  area: [0.05, 3.0, 3.0, 4.45],  block: [1.9, 3.0, 2.1, 4.45]}
+  - {id: H_N2, from: N,  to: NE, area: [3.0, 3.0, 5.95, 4.45],  block: [4.6, 3.0, 4.8, 4.45]}
+  - {id: H_W,  from: SW, to: NW, area: [0.05, 1.5, 1.5, 3.0],   block: [0.05, 1.6, 1.5, 1.8]}
+  - {id: H_E,  from: SE, to: NE, area: [4.5, 1.5, 5.95, 3.0],   block: [4.5, 2.7, 5.95, 2.9]}
+  - {id: H_X,  from: S,  to: N,  area: [2.25, 1.5, 3.75, 3.0],  block: [2.25, 2.7, 3.75, 2.9]}
+
+# Taped start mark: the robot stands here, facing yaw, when the tour starts.
+entrance: {stop: S1, x: 0.75, y: 0.75, yaw: 0.0}
+spawn:    {x: 0.75, y: 0.75, yaw: 0.0}
+
+stops:
+  - {id: S1, name: "Entrance / lobby",         segment: H_S1, x: 0.75, y: 0.75, yaw: 0.0,     value: 5,  required: true,  core_talk_s: 45, full_talk_s: 90}
+  - {id: S2, name: "Robotics lab",             segment: H_X,  x: 3.0,  y: 2.25, yaw: 0.0,     value: 10, required: true,  core_talk_s: 60, full_talk_s: 150}
+  - {id: S3, name: "Student project showcase", segment: H_E,  x: 5.25, y: 2.25, yaw: 0.0,     value: 8,  required: false, core_talk_s: 60, full_talk_s: 120}
+  - {id: S4, name: "Machine shop",             segment: H_N2, x: 3.9,  y: 3.75, yaw: 1.5708,  value: 7,  required: false, core_talk_s: 60, full_talk_s: 120}
+  - {id: S5, name: "Classroom",                segment: H_W,  x: 0.75, y: 2.25, yaw: 3.1416,  value: 4,  required: false, core_talk_s: 45, full_talk_s: 90}
+  - {id: S6, name: "Computing lab",            segment: H_S2, x: 3.9,  y: 0.75, yaw: -1.5708, value: 6,  required: false, core_talk_s: 60, full_talk_s: 120}

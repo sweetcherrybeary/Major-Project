@@ -2,8 +2,8 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>project1_reactive</name>
-  <version>2.0.0</version>
-  <description>CS 4023/5023 Projects 1 and 2: reactive TurtleBot 4 (Gazebo and physical robot) with occupancy-grid mapping.</description>
+  <version>3.0.0</version>
+  <description>CS 4023/5023 Projects 1-2 and the major project: reactive TurtleBot 4 (Gazebo and physical robot) with occupancy-grid mapping and adaptive tour scheduling.</description>
   <maintainer email="coliniswhat897@gmail.com">Colin</maintainer>
   <license>Apache-2.0</license>
 
@@ -16,6 +16,8 @@
   <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>visualization_msgs</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>ros_gz_sim</exec_depend>

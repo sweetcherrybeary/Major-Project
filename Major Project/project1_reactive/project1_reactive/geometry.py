@@ -7,6 +7,7 @@ without a running simulator.
 * ``wrap_angle`` / ``FEET_TO_METERS``: small math helpers.
 * ``LidarMount``: where the lidar sits on the robot and which way it faces.
 * ``PoseTracker``: the robot's pose (x, y, yaw) plus a forward-only odometer.
+* ``MapFrame``: converts between the odometry frame and the building frame.
 """
 
 import math
@@ -119,3 +120,43 @@ class PoseTracker:
         self.x = x
         self.y = y
         self.yaw = yaw
+
+
+class MapFrame:
+    """
+    Fixed transform between the odometry frame and the building frame.
+
+    The planner works in building coordinates (building.yaml); the robot's
+    pose comes from wheel odometry, whose origin is wherever the robot
+    started. If the robot's building pose at odometry (x, y, yaw) is known,
+    every other pose follows: building = origin composed with odom.
+
+    * In Gazebo the odometry frame starts at the spawn pose, so the origin
+      is simply the spawn pose (``MapFrame(x, y, yaw)``).
+    * On the real robot, stand it on the taped start mark and call
+      ``set_reference(odom pose, start pose)`` once.
+    """
+
+    def __init__(self, x=0.0, y=0.0, yaw=0.0):
+        """Set the building pose of the odometry origin."""
+        self.x = x
+        self.y = y
+        self.yaw = yaw
+
+    def set_reference(self, odom_x, odom_y, odom_yaw, map_x, map_y, map_yaw):
+        """Choose the origin so that this odometry pose maps to this building pose."""
+        self.yaw = wrap_angle(map_yaw - odom_yaw)
+        c, s = math.cos(self.yaw), math.sin(self.yaw)
+        self.x = map_x - (c * odom_x - s * odom_y)
+        self.y = map_y - (s * odom_x + c * odom_y)
+
+    def to_map(self, x, y, yaw=0.0):
+        """Convert an odometry pose to the building frame."""
+        c, s = math.cos(self.yaw), math.sin(self.yaw)
+        return (self.x + c * x - s * y, self.y + s * x + c * y, wrap_angle(self.yaw + yaw))
+
+    def to_odom(self, x, y, yaw=0.0):
+        """Convert a building pose to the odometry frame."""
+        c, s = math.cos(self.yaw), math.sin(self.yaw)
+        dx, dy = x - self.x, y - self.y
+        return (c * dx + s * dy, -s * dx + c * dy, wrap_angle(yaw - self.yaw))

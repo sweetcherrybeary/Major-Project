@@ -1,0 +1,24 @@
+# Tour manager settings for the Gazebo tour (launch/tour_sim.launch.py).
+# Budgets are in TOUR minutes; the tour clock runs time_scale x wall time
+# (time_scale comes from building.yaml unless set here).
+# The scheduler and time-monitor parameters were frozen on the tuning seeds
+# (1-10) before the test-seed run; do not change them for the demo.
+
+tour_manager:
+  ros__parameters:
+    policy: adaptive           # adaptive | fixed | naive
+    budget_min: 30.0
+    frame_mode: spawn          # Gazebo: odometry starts at the spawn pose
+    auto_start: true
+    start_delay_s: 3.0
+    tick_s: 5.0
+    log_dir: ~/tour_logs
+
+disruption_injector:
+  ros__parameters:
+    world: tour_building
+    seed: 101
+    budget_min: 30.0
+    intensity: medium
+    spawn_crowds: false
+    dry_run: false
