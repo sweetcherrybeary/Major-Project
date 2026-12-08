@@ -456,7 +456,7 @@ class TourManager(Node):
         self.path_id = msg.header.stamp.sec + 1e-9 * msg.header.stamp.nanosec
         self.path_pub.publish(msg)
         b = self.building
-        route = [p for p in points]
+        route = list(points)
         for item in self.policy.plan.items[1:]:
             goal = b.entrance_xy if item.stop_id == 'END' else \
                 (b.stops[item.stop_id].x, b.stops[item.stop_id].y)
