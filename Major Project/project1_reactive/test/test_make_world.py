@@ -59,7 +59,7 @@ def test_every_wall_is_a_tall_solid_box(building):
 
 
 def test_stop_markers_have_no_collision(building):
-    """Stop markers are visual only, so the lidar and bumper never see them."""
+    """Stop markers are visual only and float above every sensor."""
     _, models = _models(make_world.build_sdf(building, 'tour_building'))
     for stop in building['stops']:
         model = models[f'stop_{stop["id"]}']
@@ -67,6 +67,8 @@ def test_stop_markers_have_no_collision(building):
         pose = [float(v) for v in model.find('pose').text.split()]
         assert pose[0] == pytest.approx(stop['x'])
         assert pose[5] == pytest.approx(stop['yaw'])
+        # Off the floor: a floor disc reads as a cliff to the Create 3 sensors.
+        assert pose[2] >= 0.5
 
 
 def test_block_option_adds_a_wall(building):

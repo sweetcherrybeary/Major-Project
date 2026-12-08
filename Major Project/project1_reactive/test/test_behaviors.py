@@ -25,7 +25,7 @@ def make_scan(points):
     return ranges
 
 
-def setup(seed=1):
+def make_robot(seed=1):
     """Return (arbiter, detector, state) with a lidar mounted at the robot center."""
     mount = LidarMount(0.0, 0.0, math.pi / 2.0)
     behaviors, detector = build_behaviors({'mount': mount}, random.Random(seed))
@@ -34,13 +34,13 @@ def setup(seed=1):
 
 
 def test_open_space_drives_forward():
-    arbiter, _, state = setup()
+    arbiter, _, state = make_robot()
     assert arbiter.step(state)[0] == 'drive_forward'
 
 
 def test_spec_example_turns_right():
     """0.7 ft ahead-left and 0.9 ft straight ahead -> turn right (avoid)."""
-    arbiter, detector, state = setup()
+    arbiter, detector, state = make_robot()
     r = 0.17
     state.obstacles = detector.detect(
         ANGLE_MIN, ANGLE_INC,
@@ -52,7 +52,7 @@ def test_spec_example_turns_right():
 
 
 def test_wall_head_on_escapes_and_keeps_turning():
-    arbiter, detector, state = setup()
+    arbiter, detector, state = make_robot()
     state.obstacles = detector.detect(ANGLE_MIN, ANGLE_INC,
                                       make_scan([(0, 0.17 + 0.2)]), 0.164, 12.0)
     assert arbiter.step(state)[0] == 'escape'
@@ -68,7 +68,7 @@ def test_wall_head_on_escapes_and_keeps_turning():
 
 
 def test_bumper_beats_teleop():
-    arbiter, _, state = setup()
+    arbiter, _, state = make_robot()
     state.teleop_command = VelocityCommand(0.2, 0.0)
     state.teleop_time = state.now
     state.bumper_pressed = True
@@ -77,7 +77,7 @@ def test_bumper_beats_teleop():
 
 
 def test_teleop_beats_escape_and_times_out():
-    arbiter, detector, state = setup()
+    arbiter, detector, state = make_robot()
     state.obstacles = detector.detect(ANGLE_MIN, ANGLE_INC,
                                       make_scan([(0, 0.25)]), 0.164, 12.0)
     state.teleop_command = VelocityCommand(0.0, 0.5)
@@ -89,7 +89,7 @@ def test_teleop_beats_escape_and_times_out():
 
 
 def test_random_turn_every_foot():
-    arbiter, _, state = setup()
+    arbiter, _, state = make_robot()
     assert arbiter.step(state)[0] == 'drive_forward'
     state.pose.odometer = FEET_TO_METERS + 0.01
     winner, command = arbiter.step(state)
@@ -104,7 +104,7 @@ def test_random_turn_every_foot():
 def test_escape_angle_distribution():
     """Escape headings fall in 180 +/- 30 degrees."""
     for seed in range(50):
-        arbiter, detector, state = setup(seed)
+        arbiter, detector, state = make_robot(seed)
         state.obstacles = FrontObstacles(0.1, 0.1)
         arbiter.step(state)
         turned = math.degrees(arbiter.behaviors[2].turner.target) % 360.0
@@ -112,7 +112,7 @@ def test_escape_angle_distribution():
 
 
 def test_no_scan_means_stop():
-    arbiter, _, state = setup()
+    arbiter, _, state = make_robot()
     state.scan_time = state.now - 5.0
     assert arbiter.step(state) == ('none', VelocityCommand(0.0, 0.0))
 
@@ -178,7 +178,7 @@ def test_clearance_filter_removes_one_bad_scan():
 
 def test_avoid_keeps_direction_despite_noise():
     """Once avoid starts turning left it does not flip right on jitter."""
-    arbiter, _, state = setup()
+    arbiter, _, state = make_robot()
     avoid = arbiter.behaviors[3]
     avoid.hysteresis = 0.05
     state.obstacles = FrontObstacles(left=0.25, right=0.15)    # closer right: turn left
@@ -190,7 +190,7 @@ def test_avoid_keeps_direction_despite_noise():
 
 def test_avoid_hysteresis_release():
     """Avoid keeps turning just past 1 ft and lets go beyond the margin."""
-    arbiter, _, state = setup()
+    arbiter, _, state = make_robot()
     arbiter.behaviors[3].hysteresis = 0.05
     state.obstacles = FrontObstacles(left=0.2, right=math.inf)
     assert arbiter.step(state)[0] == 'avoid'
@@ -202,7 +202,7 @@ def test_avoid_hysteresis_release():
 
 def test_stalled_escape_turn_times_out():
     """If the heading never changes, escape gives up instead of spinning forever."""
-    arbiter, _, state = setup()
+    arbiter, _, state = make_robot()
     state.obstacles = FrontObstacles(0.1, 0.1)
     assert arbiter.step(state)[0] == 'escape'
     state.obstacles = FrontObstacles()
