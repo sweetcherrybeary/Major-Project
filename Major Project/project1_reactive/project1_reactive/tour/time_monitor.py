@@ -1,21 +1,23 @@
 """
-Time monitor (work package A4).
+Time monitor (work package A4) -- TO IMPLEMENT.
 
 Slack = T - (now + estimated time to finish the current plan). The mode says
-what the scheduler can still fit (D6):
+what the scheduler can still fit (decision D6):
 
 * ``ahead``    -- slack >= +10% of the time left: room to extend or add.
 * ``on_track`` -- slack between -5% and +10%: keep the plan.
 * ``behind``   -- slack below -5%, but the plan with core talks only still fits.
 * ``critical`` -- even core talks only do not fit: optional stops must go.
 
-The monitor also learns how slow each hall segment really is: after a leg,
-the segments it crossed get the ratio actual / estimated time, blended in
-with weight ``alpha`` and decaying back toward 1 with time constant ``tau``.
+Also from the plan (A4, D10): hysteresis (a new mode must hold for 2 checks),
+at most one replan per 5 tour seconds, a 'leg is off' test (10% and 20 s over
+the estimate), and leg-time learning (exponential average, alpha = 0.5,
+decaying back toward 1 with a 120 tour-second time constant).
+
+Keep the names and signatures below: policies.py and the tests call them.
 """
 
 from dataclasses import dataclass
-import math
 
 AHEAD = 'ahead'
 ON_TRACK = 'on_track'
@@ -52,74 +54,28 @@ class TimeMonitor:
         self.min_mult = min_mult
         self.max_mult = max_mult
         self.mode = ON_TRACK
-        self._candidate = None
-        self._candidate_count = 0
-        self._last_decay_t = None
-        self.last_replan_t = -math.inf
+        self.last_replan_t = -float('inf')
 
     def assess(self, state, plan, scheduler):
-        """Return the Assessment for ``plan`` at ``state``."""
-        finish = state.t_now + scheduler.remaining_time(plan, state)
-        core_finish = state.t_now + scheduler.remaining_time(plan, state, core_only=True)
-        slack = state.budget_s - finish
-        left = max(state.remaining_s, 60.0)
-        if core_finish > state.budget_s:
-            mode = CRITICAL
-        elif slack >= self.ahead_frac * left:
-            mode = AHEAD
-        elif slack >= -self.behind_frac * left:
-            mode = ON_TRACK
-        else:
-            mode = BEHIND
-        return Assessment(mode, slack, finish, core_finish)
+        """Return the Assessment for ``plan`` at ``state`` (uses scheduler.remaining_time)."""
+        raise NotImplementedError('A4: assess')
 
     def mode_changed(self, assessment):
-        """Return True once a new mode has held for ``hold_checks`` checks (hysteresis)."""
-        if assessment.mode == self.mode:
-            self._candidate = None
-            self._candidate_count = 0
-            return False
-        if assessment.mode == self._candidate:
-            self._candidate_count += 1
-        else:
-            self._candidate = assessment.mode
-            self._candidate_count = 1
-        if self._candidate_count >= self.hold_checks:
-            self.mode = assessment.mode
-            self._candidate = None
-            self._candidate_count = 0
-            return True
-        return False
+        """Return True once a new mode has held for ``hold_checks`` checks; update self.mode."""
+        raise NotImplementedError('A4: mode_changed')
 
     def can_replan(self, t_now):
-        """Return True if enough time has passed since the last replan (D10)."""
-        return t_now - self.last_replan_t >= self.min_replan_gap_s
+        """Return True if at least ``min_replan_gap_s`` passed since ``last_replan_t``."""
+        raise NotImplementedError('A4: can_replan')
 
     def leg_is_off(self, elapsed_s, estimate_s):
         """Return True if the current leg runs clearly longer than planned."""
-        limit = estimate_s * (1.0 + self.leg_off_frac)
-        return elapsed_s > limit and elapsed_s > estimate_s + self.leg_off_s
+        raise NotImplementedError('A4: leg_is_off')
 
     def decay(self, multipliers, t_now):
-        """Let learned slowdowns fade back toward 1."""
-        if self._last_decay_t is None:
-            self._last_decay_t = t_now
-            return
-        dt = max(t_now - self._last_decay_t, 0.0)
-        self._last_decay_t = t_now
-        if dt <= 0.0:
-            return
-        k = math.exp(-dt / self.tau_s)
-        for seg in list(multipliers):
-            multipliers[seg] = 1.0 + (multipliers[seg] - 1.0) * k
+        """Let learned slowdowns in ``multipliers`` fade back toward 1 (in place)."""
+        raise NotImplementedError('A4: decay')
 
     def learn_leg(self, multipliers, seg_lengths, actual_s, estimate_s):
-        """Blend the observed ratio actual / estimate into the crossed segments."""
-        if estimate_s <= 1.0 or not seg_lengths:
-            return
-        ratio = min(max(actual_s / estimate_s, self.min_mult), self.max_mult)
-        for seg in seg_lengths:
-            if seg is None:
-                continue
-            old = multipliers.get(seg, 1.0)
-            multipliers[seg] = (1.0 - self.alpha) * old + self.alpha * ratio
+        """Blend actual / estimate into the crossed segments' multipliers (in place)."""
+        raise NotImplementedError('A4: learn_leg')
