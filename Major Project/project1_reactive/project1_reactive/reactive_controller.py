@@ -36,6 +36,8 @@ Major project changes:
 import json
 import math
 import random
+import subprocess
+import threading
 import time
 
 from geometry_msgs.msg import Twist, TwistStamped
@@ -118,6 +120,12 @@ PARAMETERS = {
     'follow_stuck_time': 8.0,
     'follow_obstructed_window': 10.0,
     'follow_obstructed_share': 0.6,
+    # Gazebo only: delete the dock once the robot is off it. Its low base
+    # plate reads as a cliff to the Create 3 cliff sensors, and the cliff
+    # reflex then overrides every command. Never set on the real robot.
+    'remove_dock_after_undock': False,
+    'gz_world': '',                     # Gazebo world name (the launch world:=)
+    'dock_model': 'standard_dock',      # dock model name in Gazebo
 }
 
 BEHAVIOR_SETTINGS = (
@@ -201,13 +209,24 @@ class ReactiveController(Node):
         self.create_timer(1.0 / p['control_rate'], self.control_cycle)
         self.get_logger().info('Reactive controller started.')
 
+    def now(self):
+        """
+        Return the node's clock in seconds.
+
+        In Gazebo (use_sim_time) this is simulation time, so turn time limits,
+        stuck windows, scan freshness and the halt and teleop windows stretch
+        with the simulator when it runs slower than real time. On the robot it
+        is the system clock. Only the start-up undock wait uses wall time.
+        """
+        return self.get_clock().now().nanoseconds * 1e-9
+
     # ------------------------------------------------------------------
     # Sensor callbacks: they only store data in self.state.
     # ------------------------------------------------------------------
     def on_scan(self, msg):
         """Summarize a laser scan as front-left / front-right clearances."""
         self.lidar_tf.try_update(msg.header.frame_id)
-        now = time.monotonic()
+        now = self.now()
         if now - self.state.scan_time > 1.0:
             self.clearance_filter.clear()   # stream was interrupted: start afresh
         raw = self.detector.detect(
@@ -226,7 +245,7 @@ class ReactiveController(Node):
         q = msg.pose.pose.orientation
         self.state.pose.update_from_odom(position.x, position.y,
                                          yaw_from_quaternion(q.x, q.y, q.z, q.w),
-                                         time.monotonic())
+                                         self.now())
 
     def on_hazards(self, msg):
         """
@@ -238,13 +257,13 @@ class ReactiveController(Node):
         empty message when the bumper is released.
         """
         if any(d.type == HazardDetection.BUMP for d in msg.detections):
-            self.state.last_bump_time = time.monotonic()
+            self.state.last_bump_time = self.now()
 
     def on_teleop(self, msg):
         """Store the latest keyboard command."""
         twist = msg.twist if hasattr(msg, 'twist') else msg
         self.state.teleop_command = VelocityCommand(twist.linear.x, twist.angular.z)
-        self.state.teleop_time = time.monotonic()
+        self.state.teleop_time = self.now()
 
     def on_goal_path(self, msg):
         """Follow a new path (odometry frame); an empty path cancels."""
@@ -292,6 +311,8 @@ class ReactiveController(Node):
         if self.undock_done:
             self.get_logger().info('Undocked; starting behaviors.')
             self.ready = True
+            if self.params['remove_dock_after_undock']:
+                self.remove_dock()
         elif self.dock_status is not None and not self.dock_status.is_docked \
                 and not self.undock_goal_sent:
             self.get_logger().info('Robot is not docked; starting behaviors.')
@@ -309,6 +330,36 @@ class ReactiveController(Node):
             self.get_logger().warn('Undock did not finish in time; starting behaviors anyway.')
             self.ready = True
         return self.ready
+
+    def remove_dock(self):
+        """
+        Delete the dock model from Gazebo, in the background (simulation only).
+
+        Uses the ``gz service`` command line tool, so no extra ROS bridge is
+        needed. Runs in a thread so the control loop never waits on it.
+        """
+        world = self.params['gz_world']
+        if not world:
+            self.get_logger().warn('remove_dock_after_undock is set but gz_world is empty.')
+            return
+        command = ['gz', 'service', '-s', f'/world/{world}/remove',
+                   '--reqtype', 'gz.msgs.Entity', '--reptype', 'gz.msgs.Boolean',
+                   '--timeout', '5000',
+                   '--req', f'name: "{self.params["dock_model"]}" type: MODEL']
+
+        def run():
+            try:
+                result = subprocess.run(command, capture_output=True, text=True, timeout=15)
+                ok = result.returncode == 0 and 'true' in result.stdout
+            except (OSError, subprocess.TimeoutExpired) as error:
+                ok = False
+                result = error
+            if ok:
+                self.get_logger().info('Dock removed from Gazebo.')
+            else:
+                self.get_logger().warn(f'Could not remove the dock: {result}')
+
+        threading.Thread(target=run, daemon=True).start()
 
     def on_undock_accepted(self, future):
         """Wait for the undock action to finish once it is accepted."""
@@ -358,7 +409,7 @@ class ReactiveController(Node):
             self.try_disable_reflexes()
         if not self.check_ready():
             return                      # do not fight the undock action
-        self.state.now = time.monotonic()
+        self.state.now = self.now()
         self.state.bumper_pressed = (
             self.state.now - self.state.last_bump_time < self.params['bump_timeout'])
         winner, command = self.arbiter.step(self.state)
