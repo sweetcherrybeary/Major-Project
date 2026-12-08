@@ -122,7 +122,8 @@ def generate_launch_description():
     our_nodes = TimerAction(period=5.0, actions=[
         Node(package='project1_reactive', executable='reactive_controller',
              name='reactive_controller', output='screen',
-             parameters=[params_file, {'use_sim_time': True}]),
+             parameters=[params_file, {'use_sim_time': True,
+                                       'gz_world': LaunchConfiguration('world')}]),
         Node(package='project1_reactive', executable='occupancy_mapper',
              name='occupancy_mapper', output='screen',
              parameters=[params_file, {'use_sim_time': True}]),

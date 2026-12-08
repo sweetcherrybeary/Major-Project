@@ -8,6 +8,8 @@ reactive_controller:
     teleop_topic: /key_vel         # teleop_twist_keyboard is remapped here
     teleop_stamped: true
     teleop_timeout: 1.0            # a key press stays in force this long
+    startup_timeout: 180.0         # wall seconds to wait for the undock (slow sims need > 60)
+    remove_dock_after_undock: true # the dock plate reads as a cliff; gz_world comes from the launch file
 
     # Lidar mounting (used until the real pose is read from TF).
     # The TurtleBot 4 lidar is rotated +90 deg and sits 4 cm behind center.

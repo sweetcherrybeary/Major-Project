@@ -8,7 +8,7 @@ import math
 class Stop:
     """One stop on the tour: where the robot stands, what it is worth, how long it talks."""
 
-    id: str
+    id: str  # noqa: A003 (field name used throughout the tour code)
     name: str
     x: float
     y: float

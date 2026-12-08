@@ -4,7 +4,7 @@
   change the building file and run the script again.
 
   World "tour_building": 12 x 8 m tour building, 6 walls,
-  10 stop markers (visual only, no collision).
+  10 stop markers (visual only, floating 0.6 m up).
 
   Launch with:
     ros2 launch project1_reactive project1.launch.py world:=tour_building \
@@ -173,10 +173,10 @@
     <!-- S1: Entrance / lobby (entrance, value 5) -->
     <model name="stop_S1">
       <static>true</static>
-      <pose>1.0000 0.8500 0 0 0 0.0000</pose>
+      <pose>1.0000 0.8500 0.600 0 0 0.0000</pose>
       <link name="link">
         <visual name="disc">
-          <pose>0 0 0.002 0 0 0</pose>
+          <pose>0 0 0 0 0 0</pose>
           <geometry><cylinder><radius>0.20</radius><length>0.004</length></cylinder></geometry>
           <material>
             <ambient>0.2 0.7 0.2 1</ambient>
@@ -184,7 +184,7 @@
           </material>
         </visual>
         <visual name="heading">
-          <pose>0.22 0 0.003 0 0 0</pose>
+          <pose>0.22 0 0.001 0 0 0</pose>
           <geometry><box><size>0.20 0.05 0.006</size></box></geometry>
           <material>
             <ambient>0.1 0.1 0.1 1</ambient>
@@ -197,10 +197,10 @@
     <!-- S2: Robotics lab (required, value 10) -->
     <model name="stop_S2">
       <static>true</static>
-      <pose>6.0000 5.8000 0 0 0 0.0000</pose>
+      <pose>6.0000 5.8000 0.600 0 0 0.0000</pose>
       <link name="link">
         <visual name="disc">
-          <pose>0 0 0.002 0 0 0</pose>
+          <pose>0 0 0 0 0 0</pose>
           <geometry><cylinder><radius>0.20</radius><length>0.004</length></cylinder></geometry>
           <material>
             <ambient>0.9 0.5 0.1 1</ambient>
@@ -208,7 +208,7 @@
           </material>
         </visual>
         <visual name="heading">
-          <pose>0.22 0 0.003 0 0 0</pose>
+          <pose>0.22 0 0.001 0 0 0</pose>
           <geometry><box><size>0.20 0.05 0.006</size></box></geometry>
           <material>
             <ambient>0.1 0.1 0.1 1</ambient>
@@ -221,10 +221,10 @@
     <!-- S3: Student project showcase (required, value 8) -->
     <model name="stop_S3">
       <static>true</static>
-      <pose>6.0000 3.6000 0 0 0 3.1416</pose>
+      <pose>6.0000 3.6000 0.600 0 0 3.1416</pose>
       <link name="link">
         <visual name="disc">
-          <pose>0 0 0.002 0 0 0</pose>
+          <pose>0 0 0 0 0 0</pose>
           <geometry><cylinder><radius>0.20</radius><length>0.004</length></cylinder></geometry>
           <material>
             <ambient>0.9 0.5 0.1 1</ambient>
@@ -232,7 +232,7 @@
           </material>
         </visual>
         <visual name="heading">
-          <pose>0.22 0 0.003 0 0 0</pose>
+          <pose>0.22 0 0.001 0 0 0</pose>
           <geometry><box><size>0.20 0.05 0.006</size></box></geometry>
           <material>
             <ambient>0.1 0.1 0.1 1</ambient>
@@ -245,10 +245,10 @@
     <!-- S4: Machine shop (optional, value 7) -->
     <model name="stop_S4">
       <static>true</static>
-      <pose>11.1500 4.0000 0 0 0 0.0000</pose>
+      <pose>11.1500 4.0000 0.600 0 0 0.0000</pose>
       <link name="link">
         <visual name="disc">
-          <pose>0 0 0.002 0 0 0</pose>
+          <pose>0 0 0 0 0 0</pose>
           <geometry><cylinder><radius>0.20</radius><length>0.004</length></cylinder></geometry>
           <material>
             <ambient>0.2 0.4 0.85 1</ambient>
@@ -256,7 +256,7 @@
           </material>
         </visual>
         <visual name="heading">
-          <pose>0.22 0 0.003 0 0 0</pose>
+          <pose>0.22 0 0.001 0 0 0</pose>
           <geometry><box><size>0.20 0.05 0.006</size></box></geometry>
           <material>
             <ambient>0.1 0.1 0.1 1</ambient>
@@ -269,10 +269,10 @@
     <!-- S5: Classroom (optional, value 4) -->
     <model name="stop_S5">
       <static>true</static>
-      <pose>0.8500 4.0000 0 0 0 3.1416</pose>
+      <pose>0.8500 4.0000 0.600 0 0 3.1416</pose>
       <link name="link">
         <visual name="disc">
-          <pose>0 0 0.002 0 0 0</pose>
+          <pose>0 0 0 0 0 0</pose>
           <geometry><cylinder><radius>0.20</radius><length>0.004</length></cylinder></geometry>
           <material>
             <ambient>0.2 0.4 0.85 1</ambient>
@@ -280,7 +280,7 @@
           </material>
         </visual>
         <visual name="heading">
-          <pose>0.22 0 0.003 0 0 0</pose>
+          <pose>0.22 0 0.001 0 0 0</pose>
           <geometry><box><size>0.20 0.05 0.006</size></box></geometry>
           <material>
             <ambient>0.1 0.1 0.1 1</ambient>
@@ -293,10 +293,10 @@
     <!-- S6: Computing lab (optional, value 6) -->
     <model name="stop_S6">
       <static>true</static>
-      <pose>9.0000 0.8500 0 0 0 -1.5708</pose>
+      <pose>9.0000 0.8500 0.600 0 0 -1.5708</pose>
       <link name="link">
         <visual name="disc">
-          <pose>0 0 0.002 0 0 0</pose>
+          <pose>0 0 0 0 0 0</pose>
           <geometry><cylinder><radius>0.20</radius><length>0.004</length></cylinder></geometry>
           <material>
             <ambient>0.2 0.4 0.85 1</ambient>
@@ -304,7 +304,7 @@
           </material>
         </visual>
         <visual name="heading">
-          <pose>0.22 0 0.003 0 0 0</pose>
+          <pose>0.22 0 0.001 0 0 0</pose>
           <geometry><box><size>0.20 0.05 0.006</size></box></geometry>
           <material>
             <ambient>0.1 0.1 0.1 1</ambient>
@@ -317,10 +317,10 @@
     <!-- S7: Atrium displays (optional, value 5) -->
     <model name="stop_S7">
       <static>true</static>
-      <pose>4.0000 0.8500 0 0 0 -1.5708</pose>
+      <pose>4.0000 0.8500 0.600 0 0 -1.5708</pose>
       <link name="link">
         <visual name="disc">
-          <pose>0 0 0.002 0 0 0</pose>
+          <pose>0 0 0 0 0 0</pose>
           <geometry><cylinder><radius>0.20</radius><length>0.004</length></cylinder></geometry>
           <material>
             <ambient>0.2 0.4 0.85 1</ambient>
@@ -328,7 +328,7 @@
           </material>
         </visual>
         <visual name="heading">
-          <pose>0.22 0 0.003 0 0 0</pose>
+          <pose>0.22 0 0.001 0 0 0</pose>
           <geometry><box><size>0.20 0.05 0.006</size></box></geometry>
           <material>
             <ambient>0.1 0.1 0.1 1</ambient>
@@ -341,10 +341,10 @@
     <!-- S8: Research poster wall (optional, value 6) -->
     <model name="stop_S8">
       <static>true</static>
-      <pose>3.0000 7.1500 0 0 0 1.5708</pose>
+      <pose>3.0000 7.1500 0.600 0 0 1.5708</pose>
       <link name="link">
         <visual name="disc">
-          <pose>0 0 0.002 0 0 0</pose>
+          <pose>0 0 0 0 0 0</pose>
           <geometry><cylinder><radius>0.20</radius><length>0.004</length></cylinder></geometry>
           <material>
             <ambient>0.2 0.4 0.85 1</ambient>
@@ -352,7 +352,7 @@
           </material>
         </visual>
         <visual name="heading">
-          <pose>0.22 0 0.003 0 0 0</pose>
+          <pose>0.22 0 0.001 0 0 0</pose>
           <geometry><box><size>0.20 0.05 0.006</size></box></geometry>
           <material>
             <ambient>0.1 0.1 0.1 1</ambient>
@@ -365,10 +365,10 @@
     <!-- S9: Study lounge (optional, value 3) -->
     <model name="stop_S9">
       <static>true</static>
-      <pose>9.0000 7.1500 0 0 0 1.5708</pose>
+      <pose>9.0000 7.1500 0.600 0 0 1.5708</pose>
       <link name="link">
         <visual name="disc">
-          <pose>0 0 0.002 0 0 0</pose>
+          <pose>0 0 0 0 0 0</pose>
           <geometry><cylinder><radius>0.20</radius><length>0.004</length></cylinder></geometry>
           <material>
             <ambient>0.2 0.4 0.85 1</ambient>
@@ -376,7 +376,7 @@
           </material>
         </visual>
         <visual name="heading">
-          <pose>0.22 0 0.003 0 0 0</pose>
+          <pose>0.22 0 0.001 0 0 0</pose>
           <geometry><box><size>0.20 0.05 0.006</size></box></geometry>
           <material>
             <ambient>0.1 0.1 0.1 1</ambient>
@@ -389,10 +389,10 @@
     <!-- S10: Department office (optional, value 4) -->
     <model name="stop_S10">
       <static>true</static>
-      <pose>11.1500 2.2000 0 0 0 0.0000</pose>
+      <pose>11.1500 2.2000 0.600 0 0 0.0000</pose>
       <link name="link">
         <visual name="disc">
-          <pose>0 0 0.002 0 0 0</pose>
+          <pose>0 0 0 0 0 0</pose>
           <geometry><cylinder><radius>0.20</radius><length>0.004</length></cylinder></geometry>
           <material>
             <ambient>0.2 0.4 0.85 1</ambient>
@@ -400,7 +400,7 @@
           </material>
         </visual>
         <visual name="heading">
-          <pose>0.22 0 0.003 0 0 0</pose>
+          <pose>0.22 0 0.001 0 0 0</pose>
           <geometry><box><size>0.20 0.05 0.006</size></box></geometry>
           <material>
             <ambient>0.1 0.1 0.1 1</ambient>

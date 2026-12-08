@@ -30,13 +30,12 @@ import math
 from pathlib import Path
 import sys
 
-import yaml
-
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PACKAGE_DIR))
 
 from project1_reactive.geometry import LidarMount  # noqa: E402
 from project1_reactive.perception import ObstacleDetector  # noqa: E402
+import yaml  # noqa: E402
 
 DEFAULT_BUILDING = PACKAGE_DIR / 'config' / 'building.yaml'
 DEFAULT_PARAMS = PACKAGE_DIR / 'config' / 'params.yaml'

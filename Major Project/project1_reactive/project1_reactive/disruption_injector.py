@@ -31,17 +31,17 @@ import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 
-BOX_SDF = ("<sdf version='1.8'><model name='{name}'><static>true</static><link name='link'>"
-           "<collision name='c'><geometry><box><size>{sx:.3f} {sy:.3f} {sz:.3f}</size></box>"
-           "</geometry></collision><visual name='v'><geometry><box><size>{sx:.3f} {sy:.3f} "
-           "{sz:.3f}</size></box></geometry><material><ambient>0.75 0.45 0.2 1</ambient>"
-           "<diffuse>0.75 0.45 0.2 1</diffuse></material></visual></link></model></sdf>")
-PERSON_SDF = ("<sdf version='1.8'><model name='{name}'><static>true</static><link name='link'>"
-              "<collision name='c'><geometry><cylinder><radius>0.2</radius><length>1.7</length>"
-              "</cylinder></geometry></collision><visual name='v'><geometry><cylinder>"
-              "<radius>0.2</radius><length>1.7</length></cylinder></geometry><material>"
-              "<ambient>0.3 0.3 0.8 1</ambient><diffuse>0.3 0.3 0.8 1</diffuse></material>"
-              "</visual></link></model></sdf>")
+BOX_SDF = ('<sdf version="1.8"><model name="{name}"><static>true</static><link name="link">'
+           '<collision name="c"><geometry><box><size>{sx:.3f} {sy:.3f} {sz:.3f}</size></box>'
+           '</geometry></collision><visual name="v"><geometry><box><size>{sx:.3f} {sy:.3f} '
+           '{sz:.3f}</size></box></geometry><material><ambient>0.75 0.45 0.2 1</ambient>'
+           '<diffuse>0.75 0.45 0.2 1</diffuse></material></visual></link></model></sdf>')
+PERSON_SDF = ('<sdf version="1.8"><model name="{name}"><static>true</static><link name="link">'
+              '<collision name="c"><geometry><cylinder><radius>0.2</radius><length>1.7</length>'
+              '</cylinder></geometry></collision><visual name="v"><geometry><cylinder>'
+              '<radius>0.2</radius><length>1.7</length></cylinder></geometry><material>'
+              '<ambient>0.3 0.3 0.8 1</ambient><diffuse>0.3 0.3 0.8 1</diffuse></material>'
+              '</visual></link></model></sdf>')
 
 
 class DisruptionInjector(Node):

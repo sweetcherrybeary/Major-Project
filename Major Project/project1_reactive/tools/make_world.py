@@ -34,6 +34,7 @@ DEFAULT_WORLDS = PACKAGE_DIR / 'worlds'
 
 WALL_THICKNESS_MIN = 0.05     # thinner walls can tunnel in physics
 WALL_HEIGHT = 0.5             # the lidar sits about 0.2 m up (TUNING.md)
+MARKER_HEIGHT = 0.6           # stop markers float here, out of every sensor's view
 DOCK_OFFSET = 0.157           # turtlebot4_spawn.launch.py puts the dock here, ahead of the robot
 
 WALL_COLOR = '0.6 0.6 0.65 1'
@@ -50,7 +51,7 @@ HEADER = """<?xml version="1.0"?>
   change the building file and run the script again.
 
   World "{name}": {width:g} x {depth:g} m tour building, {n_walls} walls,
-  {n_stops} stop markers (visual only, no collision){block_note}.
+  {n_stops} stop markers (visual only, floating 0.6 m up){block_note}.
 
   Launch with:
     ros2 launch project1_reactive project1.launch.py world:={name} \\
@@ -130,16 +131,20 @@ BOX_MODEL = """
     </model>
 """
 
-# A flat disc on the floor plus a short bar showing which way the robot faces
-# during the talk. Visual only: the lidar and the bumper never see it.
+# A flat disc plus a short bar showing which way the robot faces during the
+# talk, floating MARKER_HEIGHT above the stop like a hanging sign. Visual only,
+# and NOT on the floor: Gazebo's GPU ray sensors see visuals, so a disc on the
+# floor reads as a cliff to the Create 3 cliff sensors and its cliff reflex
+# takes over the robot. At 0.6 m it is above the robot (about 0.35 m tall),
+# the lidar plane (about 0.2 m) and every downward-looking sensor.
 STOP_MODEL = """
     <!-- {stop_id}: {label} -->
     <model name="stop_{stop_id}">
       <static>true</static>
-      <pose>{x:.4f} {y:.4f} 0 0 0 {yaw:.4f}</pose>
+      <pose>{x:.4f} {y:.4f} {z:.3f} 0 0 {yaw:.4f}</pose>
       <link name="link">
         <visual name="disc">
-          <pose>0 0 0.002 0 0 0</pose>
+          <pose>0 0 0 0 0 0</pose>
           <geometry><cylinder><radius>0.20</radius><length>0.004</length></cylinder></geometry>
           <material>
             <ambient>{color}</ambient>
@@ -147,7 +152,7 @@ STOP_MODEL = """
           </material>
         </visual>
         <visual name="heading">
-          <pose>0.22 0 0.003 0 0 0</pose>
+          <pose>0.22 0 0.001 0 0 0</pose>
           <geometry><box><size>0.20 0.05 0.006</size></box></geometry>
           <material>
             <ambient>0.1 0.1 0.1 1</ambient>
@@ -238,7 +243,8 @@ def build_sdf(building, name, source='config/building.yaml', blocked=(),
         kind = stop_kind(building, stop)
         parts.append(STOP_MODEL.format(
             stop_id=stop['id'], label=f'{stop["name"]} ({kind}, value {stop["value"]})',
-            x=float(stop['x']), y=float(stop['y']), yaw=float(stop['yaw']),
+            x=float(stop['x']), y=float(stop['y']), z=MARKER_HEIGHT,
+            yaw=float(stop['yaw']),
             color=STOP_COLORS[kind]))
     parts.append(FOOTER)
     return ''.join(parts)

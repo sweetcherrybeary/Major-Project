@@ -24,7 +24,7 @@ def building():
 
 @pytest.fixture(scope='module')
 def scheduler(building):
-    """Share one scheduler (and its travel-time cache) across tests."""
+    """Share one Scheduler, with its travel-time cache, across tests."""
     return Scheduler(building)
 
 
