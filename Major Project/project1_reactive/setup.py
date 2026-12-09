@@ -31,6 +31,7 @@ setup(
             'occupancy_mapper = project1_reactive.occupancy_mapper:main',
             'tour_manager = project1_reactive.tour_manager:main',
             'disruption_injector = project1_reactive.disruption_injector:main',
+            'odom_corrector = project1_reactive.odom_corrector:main',
         ],
     },
 )
