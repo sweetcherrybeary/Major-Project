@@ -24,7 +24,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.actions import SetEnvironmentVariable, TimerAction
-from launch.conditions import IfCondition
+from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
@@ -42,7 +42,7 @@ def generate_launch_description():
     pkg_ros_gz_sim = get_package_share_directory('ros_gz_sim')
 
     params_file = os.path.join(pkg_project1, 'config', 'params.yaml')
-    rviz_config = os.path.join(pkg_project1, 'rviz', 'project1.rviz')
+    default_rviz = os.path.join(pkg_project1, 'rviz', 'project1.rviz')
 
     arguments = [
         DeclareLaunchArgument(
@@ -58,9 +58,17 @@ def generate_launch_description():
         DeclareLaunchArgument('z', default_value='0.0', description='Robot start z (m)'),
         DeclareLaunchArgument('yaw', default_value='0.0',
                               description='Robot start heading (rad); 0 = facing +x'),
+        DeclareLaunchArgument('rviz_config', default_value=default_rviz,
+                              description='RViz config file (tour_sim uses rviz/tour.rviz)'),
         DeclareLaunchArgument('use_rviz', default_value='true',
                               choices=['true', 'false'],
                               description='Open RViz with the occupancy grid'),
+        DeclareLaunchArgument('odom_topic', default_value='odom',
+                              description='Odometry for the controller and mapper '
+                                          '(tour_sim uses odom_corrected)'),
+        DeclareLaunchArgument('gz_gui', default_value='true', choices=['true', 'false'],
+                              description='Open the Gazebo window; false = server only '
+                                          '(the simulation, sensors and robot still run)'),
     ]
 
     # Where Gazebo looks for worlds and models: our worlds first, then the
@@ -82,7 +90,9 @@ def generate_launch_description():
         ]))
 
     # Gazebo: load <world>.sdf, start running immediately (-r), and use the
-    # TurtleBot 4 GUI layout.
+    # TurtleBot 4 GUI layout. With gz_gui:=false only the server runs (-s): no
+    # 3D window, which avoids crashes of Gazebo's OpenGL view under WSL and
+    # leaves more of the computer for the simulation (watch it in RViz).
     gazebo = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             [PathJoinSubstitution([pkg_ros_gz_sim, 'launch', 'gz_sim.launch.py'])]),
@@ -93,7 +103,15 @@ def generate_launch_description():
                 PathJoinSubstitution(
                     [pkg_tb4_gz_bringup, 'gui', LaunchConfiguration('model'), 'gui.config']),
             ]),
-        ])
+        ],
+        condition=IfCondition(LaunchConfiguration('gz_gui')))
+    gazebo_server = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            [PathJoinSubstitution([pkg_ros_gz_sim, 'launch', 'gz_sim.launch.py'])]),
+        launch_arguments=[
+            ('gz_args', [LaunchConfiguration('world'), '.sdf', ' -r', ' -s', ' -v 2']),
+        ],
+        condition=UnlessCondition(LaunchConfiguration('gz_gui')))
 
     # Simulation clock from Gazebo to ROS (all nodes use sim time).
     clock_bridge = Node(
@@ -123,12 +141,14 @@ def generate_launch_description():
         Node(package='project1_reactive', executable='reactive_controller',
              name='reactive_controller', output='screen',
              parameters=[params_file, {'use_sim_time': True,
-                                       'gz_world': LaunchConfiguration('world')}]),
+                                       'gz_world': LaunchConfiguration('world'),
+                                       'odom_topic': LaunchConfiguration('odom_topic')}]),
         Node(package='project1_reactive', executable='occupancy_mapper',
              name='occupancy_mapper', output='screen',
-             parameters=[params_file, {'use_sim_time': True}]),
+             parameters=[params_file, {'use_sim_time': True,
+                                       'odom_topic': LaunchConfiguration('odom_topic')}]),
         Node(package='rviz2', executable='rviz2', name='rviz2', output='log',
-             arguments=['-d', rviz_config],
+             arguments=['-d', LaunchConfiguration('rviz_config')],
              parameters=[{'use_sim_time': True}],
              condition=IfCondition(LaunchConfiguration('use_rviz'))),
     ])
@@ -137,6 +157,7 @@ def generate_launch_description():
         gz_resource_path,
         gz_gui_plugin_path,
         gazebo,
+        gazebo_server,
         clock_bridge,
         robot,
         our_nodes,
