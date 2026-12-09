@@ -31,7 +31,7 @@ robot_speed_mps: 0.20    # planning speed in the scale model (wall time)
 turn_overhead_s: 4       # tour seconds added per stop for slowing, turning and settling
 reserve_fraction: 0.03   # safety reserve kept free in every plan (A3)
 grid_resolution_m: 0.10
-inflation_m: 0.27        # robot radius 0.17 m + 0.10 m margin (A2)
+inflation_m: 0.45       # >= robot radius 0.17 + reflex distance 0.3048 (+ grid rounding): paths stay outside the Avoid/Escape zone (B5)
 
 budgets_min: [15, 30, 45]
 
@@ -70,7 +70,7 @@ segments:
 
 # The tour starts and ends at the entrance; the dock sits just outside it.
 entrance: {stop: S1, x: 1.0, y: 0.85, yaw: 0.0}
-spawn:    {x: 0.55, y: 0.85, yaw: 0.0}   # dock pose for the Gazebo launch arguments
+spawn:    {x: 0.55, y: 0.85, yaw: 3.1416}   # facing the dock (west): the undock backs into the open hall
 
 # value: points for finishing at least the core talk (D2). A full talk adds 0.5 x value.
 # core_talk_s / full_talk_s: talk lengths in tour seconds.

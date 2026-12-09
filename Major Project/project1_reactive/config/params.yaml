@@ -46,3 +46,10 @@ occupancy_mapper:
     lidar_x_offset: -0.04
     lidar_y_offset: 0.0
     lidar_yaw_offset_deg: 90.0
+
+odom_corrector:                  # simulation only (tour_sim.launch.py)
+  ros__parameters:
+    # Odometry rotation / true rotation for turns in place, measured with
+    # tools/check_odom_drift.py on Dec 8: 1.063 over 195 deg of turning
+    # (the undock turn read 184 deg for a true 172 deg).
+    yaw_scale: 1.063
