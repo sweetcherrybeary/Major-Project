@@ -27,6 +27,7 @@ import subprocess
 from ament_index_python.packages import get_package_share_directory
 from project1_reactive.tour.building import Building
 from project1_reactive.tour.sim import Disruptions, make_disruptions
+from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
@@ -54,8 +55,14 @@ class DisruptionInjector(Node):
                     'seed': 101, 'budget_min': 30.0, 'intensity': 'medium',
                     'spawn_crowds': False, 'dry_run': False}
         for name, value in defaults.items():
-            self.declare_parameter(name, value)
+            if isinstance(value, float):        # budget_min:=30 arrives as an integer
+                self.declare_parameter(name, value, ParameterDescriptor(dynamic_typing=True))
+            else:
+                self.declare_parameter(name, value)
         p = {name: self.get_parameter(name).value for name in defaults}
+        for name, value in defaults.items():
+            if isinstance(value, float):
+                p[name] = float(p[name])
         self.params = p
         path = p['building_file'] or str(
             Path(get_package_share_directory('project1_reactive')) / 'config' / 'building.yaml')

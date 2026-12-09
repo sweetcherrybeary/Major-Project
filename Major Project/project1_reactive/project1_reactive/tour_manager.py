@@ -7,8 +7,11 @@ policies; pure Python in ``tour/``) and the reactive controller:
     WAIT -> START (plan) -> NAVIGATE (publish path, watch nav status)
          -> TALK (stand still for the talk time) -> next stop ... -> END -> DONE
 
-The tour clock runs ``time_scale`` times faster than the wall clock (D5), so
-a 30-minute tour takes 10 wall minutes at time scale 3. The policy gets the
+The tour clock runs ``time_scale`` times faster than the node's clock (D5),
+so a 30-minute tour takes 10 clock minutes at time scale 3. In Gazebo the node
+clock is simulation time (``use_sim_time``): when the simulator runs slower
+than real time the tour clock slows down with it, so the robot's speed and the
+plan's travel times stay consistent. On the real robot it is the wall clock. The policy gets the
 same events as in the headless simulator: START, ARRIVED, TALK_DONE,
 BLOCKED and TICK.
 
@@ -50,7 +53,9 @@ from project1_reactive.tour.policies import (ARRIVED, BLOCKED, make_policy, STAR
 from project1_reactive.tour.scheduler import Scheduler
 from project1_reactive.tour.sim import Disruptions
 from project1_reactive.tour.tour_types import TourState
+from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from std_msgs.msg import Empty, String
@@ -69,6 +74,7 @@ PARAMETERS = {
     'auto_start': True,                  # start once the controller is running
     'start_delay_s': 3.0,                # wall seconds after the controller starts
     'tick_s': 5.0,                       # tour seconds between monitor checks
+    'max_tour_factor': 2.0,              # end a tour that is still running at this x budget
     'seed': 0,                           # only used to name the log files
     'disruptions_file': '',              # optional: print cues for a person
     'log_dir': '~/tour_logs',
@@ -84,8 +90,17 @@ class TourManager(Node):
         """Load the building, create the policy and wire up the topics."""
         super().__init__('tour_manager')
         for name, default in PARAMETERS.items():
-            self.declare_parameter(name, default)
+            if isinstance(default, float):
+                # Launch arguments like budget_min:=30 arrive as integers:
+                # accept any number for decimal settings and convert below.
+                self.declare_parameter(name, default,
+                                       ParameterDescriptor(dynamic_typing=True))
+            else:
+                self.declare_parameter(name, default)
         p = {name: self.get_parameter(name).value for name in PARAMETERS}
+        for name, default in PARAMETERS.items():
+            if isinstance(default, float):
+                p[name] = float(p[name])
         self.params = p
 
         path = p['building_file'] or str(
@@ -145,11 +160,15 @@ class TourManager(Node):
     # ------------------------------------------------------------------
     # Clock, pose, logging
     # ------------------------------------------------------------------
+    def clock_s(self):
+        """Return the node clock in seconds (simulation time in Gazebo)."""
+        return self.get_clock().now().nanoseconds * 1e-9
+
     def tour_time(self):
         """Return the tour clock in tour seconds (0 before the start)."""
         if self.t0 is None:
             return 0.0
-        return (time.monotonic() - self.t0) * self.building.time_scale
+        return (self.clock_s() - self.t0) * self.building.time_scale
 
     def pose_map(self):
         """Return the robot's (x, y, yaw) in the building frame."""
@@ -176,8 +195,11 @@ class TourManager(Node):
             entry['mode'] = self.policy.monitor.mode
         entry.update(detail)
         self.events.append(entry)
-        self.event_pub.publish(String(data=json.dumps(entry)))
-        self.get_logger().info(json.dumps(entry))
+        if rclpy.ok():
+            self.event_pub.publish(String(data=json.dumps(entry)))
+            self.get_logger().info(json.dumps(entry))
+        else:                               # shutting down (Ctrl+C): just print it
+            print(json.dumps(entry), flush=True)
 
     # ------------------------------------------------------------------
     # Callbacks
@@ -225,6 +247,12 @@ class TourManager(Node):
         if self.phase == 'DONE':
             return
         t = self.tour_time()
+        if t > self.params['max_tour_factor'] * self.state.budget_s > 0.0:
+            self.get_logger().warn(
+                f'Tour still running at {t / 60.0:.1f} tour min '
+                f'({self.params["max_tour_factor"]:g} x the budget): ending it as timed out.')
+            self.finish_tour(ended='timeout')
+            return
         self.give_cues(t)
         if self.phase == 'TALK' and t >= self.talk_end:
             self.finish_talk()
@@ -246,7 +274,7 @@ class TourManager(Node):
         """Fix the frame, start the clock and make the first plan."""
         if self.params['frame_mode'] == 'here':
             self.frame.set_reference(*self.odom, *self.start_pose)
-        self.t0 = time.monotonic()
+        self.t0 = self.clock_s()
         x, y, _ = self.pose_map()
         self.state = TourState(t_now=0.0, x=x, y=y,
                                budget_s=self.params['budget_min'] * 60.0)
@@ -366,9 +394,15 @@ class TourManager(Node):
         seg = b.segment_at(x, y)
         return seg if seg not in known else None
 
-    def finish_tour(self):
-        """End of the tour: log the summary row and stop for good."""
-        if self.phase == 'DONE':
+    def finish_tour(self, ended='finished'):
+        """
+        End of the tour: log the summary row and stop for good.
+
+        ``ended`` is 'finished' (back at the entrance), 'timeout' (still
+        running at max_tour_factor x the budget) or 'interrupted' (Ctrl+C);
+        in the last two cases the tour counts as late.
+        """
+        if self.phase in ('DONE', 'WAIT'):
             return
         self.phase = 'DONE'
         if math.isnan(self.finish_t):
@@ -379,7 +413,9 @@ class TourManager(Node):
         row = {
             'policy': self.params['policy'], 'seed': self.params['seed'],
             'budget_min': self.params['budget_min'],
-            'on_time': self.finish_t <= budget, 'finish_s': round(self.finish_t, 1),
+            'ended': ended,
+            'on_time': ended == 'finished' and self.finish_t <= budget,
+            'finish_s': round(self.finish_t, 1),
             'value': self.value, 'planned_value': self.planned_value,
             'required_visited': all(s in self.state.visited
                                     for s, st in stops.items() if st.required),
@@ -401,13 +437,22 @@ class TourManager(Node):
         (out / name).write_text(json.dumps({'row': row, 'events': self.events}, indent=1),
                                 encoding='utf-8')
         csv_path = out / 'robot_runs.csv'
+        if csv_path.exists():
+            with open(csv_path, newline='', encoding='utf-8') as f:
+                header = next(csv.reader(f), [])
+            if header != list(row):         # columns changed: keep the old file aside
+                csv_path.rename(out / f'robot_runs_before_{stamp}.csv')
         new = not csv_path.exists()
         with open(csv_path, 'a', newline='', encoding='utf-8') as f:
             writer = csv.DictWriter(f, fieldnames=list(row))
             if new:
                 writer.writeheader()
             writer.writerow(row)
-        self.get_logger().info(f'Logs written to {out}')
+        message = f'Logs written to {out / name}'
+        if rclpy.ok():
+            self.get_logger().info(message)
+        else:
+            print(f'tour_manager: {message}', flush=True)
 
     def give_cues(self, t):
         """Print a cue when a scripted blockage is due (for a person on the real course)."""
@@ -529,8 +574,12 @@ def main(args=None):
     node = TourManager()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
+    except (KeyboardInterrupt, ExternalShutdownException):
+        # Save what happened so far: the log is otherwise written only at the end.
+        try:
+            node.finish_tour(ended='interrupted')
+        except Exception as error:      # noqa: B902 (never block shutdown)
+            print(f'tour_manager: could not write the log on Ctrl+C: {error}')
     finally:
         node.destroy_node()
         if rclpy.ok():

@@ -160,3 +160,36 @@ class MapFrame:
         c, s = math.cos(self.yaw), math.sin(self.yaw)
         dx, dy = x - self.x, y - self.y
         return (c * dx + s * dy, -s * dx + c * dy, wrap_angle(yaw - self.yaw))
+
+
+class HeadingCorrector:
+    """
+    Integrate odometry with each heading change divided by ``yaw_scale``.
+
+    Used by the odom_corrector node in simulation (see odom_corrector.py).
+    """
+
+    def __init__(self, yaw_scale=1.0):
+        """Use ``yaw_scale`` = measured odometry rotation / true rotation."""
+        self.yaw_scale = float(yaw_scale)
+        self.prev = None          # previous raw (x, y, yaw)
+        self.x = self.y = self.yaw = 0.0
+
+    def update(self, x, y, yaw):
+        """Take one raw odometry pose; return the corrected (x, y, yaw)."""
+        if self.prev is None:
+            self.prev = (x, y, yaw)
+            self.x, self.y, self.yaw = x, y, yaw
+            return self.x, self.y, self.yaw
+        px, py, pyaw = self.prev
+        d_yaw_raw = wrap_angle(yaw - pyaw)
+        # Signed forward distance along the raw heading at the middle of the step.
+        mid_raw = pyaw + 0.5 * d_yaw_raw
+        ds = (x - px) * math.cos(mid_raw) + (y - py) * math.sin(mid_raw)
+        d_yaw = d_yaw_raw / self.yaw_scale
+        mid = self.yaw + 0.5 * d_yaw
+        self.x += ds * math.cos(mid)
+        self.y += ds * math.sin(mid)
+        self.yaw = wrap_angle(self.yaw + d_yaw)
+        self.prev = (x, y, yaw)
+        return self.x, self.y, self.yaw
