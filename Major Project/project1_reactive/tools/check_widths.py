@@ -87,7 +87,10 @@ def load_detector(params_path):
     if Path(params_path).exists():
         with open(params_path, 'r', encoding='utf-8') as handle:
             data = yaml.safe_load(handle) or {}
-        params = data.get('reactive_controller', {}).get('ros__parameters', {})
+        # params.yaml uses 'reactive_controller'; robot_params.yaml uses the
+        # namespace wildcard '/**/reactive_controller'.
+        node = data.get('reactive_controller') or data.get('/**/reactive_controller') or {}
+        params = node.get('ros__parameters', {})
     mount = LidarMount(params.get('lidar_x_offset', -0.04),
                        params.get('lidar_y_offset', 0.0),
                        math.radians(params.get('lidar_yaw_offset_deg', 90.0)))
