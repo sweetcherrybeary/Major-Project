@@ -13,9 +13,9 @@ BUILDING_FILE = Path(__file__).resolve().parent.parent / 'config' / 'building.ya
 
 # Two extra stops on free hall centerlines, for the "12 stops" timing in A3.
 EXTRA_STOPS = [
-    {'id': 'S11', 'name': 'Extra west', 'x': 0.85, 'y': 2.4, 'yaw': 3.1416,
+    {'id': 'S11', 'name': 'Extra west', 'x': 0.85, 'y': 7.5, 'yaw': 3.1416,
      'segment': 'H_W', 'value': 4, 'required': False, 'core_talk_s': 60, 'full_talk_s': 120},
-    {'id': 'S12', 'name': 'Extra north', 'x': 6.0, 'y': 7.15, 'yaw': 1.5708,
+    {'id': 'S12', 'name': 'Extra north', 'x': 7.5, 'y': 10.5, 'yaw': 1.5708,
      'segment': 'H_N2', 'value': 5, 'required': False, 'core_talk_s': 75, 'full_talk_s': 150},
 ]
 
@@ -113,7 +113,7 @@ def mid_tour_states(building):
         TourState(x=6.0, y=3.0, t_now=900.0, budget_s=1800.0, visited={'S1', 'S3', 'S7'}),
         TourState(x=6.0, y=3.0, t_now=900.0, budget_s=1800.0, visited={'S1', 'S3'},
                   blocked={'H_X'}),
-        TourState(x=11.15, y=4.0, t_now=1500.0, budget_s=2700.0,
+        TourState(x=9.15, y=6.5, t_now=1500.0, budget_s=2700.0,
                   visited={'S1', 'S2', 'S3', 'S4', 'S6'}, blocked={'H_S2'},
                   leg_multiplier={'H_N2': 1.5}),
     ]

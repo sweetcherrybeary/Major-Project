@@ -213,15 +213,15 @@ def test_slow_leg_triggers_one_replan_and_learns(building, scheduler):
 
 @pytest.mark.parametrize('name', ['fixed', 'adaptive', 'naive'])
 def test_unreachable_stop_is_dropped(building, name):
-    """Blocking both halls around S9 drops it instead of looping forever."""
+    """Blocking both aisles into the south-east corner drops S10 instead of looping forever."""
     policy = make_policy(name, Scheduler(building))
     state = entrance_state(building, 45)
     policy.on_event(START, state)
-    assert 'S9' in policy.plan.stop_ids()
-    state.blocked = {'H_N2', 'H_E'}                    # S9 is now cut off
+    assert 'S10' in policy.plan.stop_ids()
+    state.blocked = {'H_S2', 'H_E'}                    # S10 is now cut off
     plan = policy.on_event(BLOCKED, state)
     assert plan is not None
-    assert 'S9' not in plan.stop_ids()
+    assert 'S10' not in plan.stop_ids()
     assert all(math.isfinite(item.eta_s) for item in plan.items)
 
 

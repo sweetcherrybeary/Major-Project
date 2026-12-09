@@ -54,22 +54,22 @@ def test_straight_hall_path_length(building):
 
 def test_waypoints_are_free_and_close_together(building):
     """Waypoints never leave free space and are at most 1 m apart."""
-    points, _ = plan_path(building, (1.0, 0.85), (11.15, 4.0))
+    points, _ = plan_path(building, (2.4, 15.5), (9.15, 6.5))
     for (x0, y0), (x1, y1) in zip(points, points[1:]):
         assert math.hypot(x1 - x0, y1 - y0) <= 1.0 + 1e-9
         assert building.is_free(x1, y1)
 
 
 def test_blocking_a_segment_forces_a_detour(building):
-    """Blocking the south-east hall makes the route to the machine shop longer."""
-    _, free_len = plan_path(building, (1.0, 0.85), (11.15, 4.0))
-    _, blocked_len = plan_path(building, (1.0, 0.85), (11.15, 4.0), blocked={'H_S2'})
+    """Blocking the east aisle makes the route from the entrance to the workstations longer."""
+    _, free_len = plan_path(building, (2.4, 15.5), (9.15, 6.5))
+    _, blocked_len = plan_path(building, (2.4, 15.5), (9.15, 6.5), blocked={'H_E'})
     assert blocked_len > free_len + 2.0
 
 
 def test_unreachable_goal_returns_none(building):
-    """A goal inside a solid block cannot be reached."""
-    assert plan_path(building, (1.0, 0.85), (3.0, 4.0)) is None
+    """A goal inside a solid furniture island cannot be reached."""
+    assert plan_path(building, (2.4, 15.5), (3.0, 6.5)) is None
 
 
 def test_any_single_blockage_keeps_every_stop_reachable(building):
@@ -83,8 +83,9 @@ def test_any_single_blockage_keeps_every_stop_reachable(building):
 def test_slowdown_increases_travel_time(building):
     """A crowded segment makes legs through it take longer."""
     travel = TravelModel(building)
-    base = travel.time('S1', 'S6')
-    slow = travel.time('S1', 'S6', multipliers={'H_S1': 2.0, 'H_S2': 2.0})
+    crowded = dict.fromkeys(('H_W', 'H_X', 'H_E', 'H_S1', 'H_S2'), 2.0)
+    base = travel.time('S1', 'S7')
+    slow = travel.time('S1', 'S7', multipliers=crowded)
     assert slow > 1.5 * base
 
 
