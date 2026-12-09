@@ -1,0 +1,117 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid (1 m)
+      Enabled: true
+      Cell Size: 1
+      Plane Cell Count: 14
+      Offset:
+        X: 6
+        Y: 4
+        Z: 0
+      Reference Frame: map
+      Color: 160; 160; 164
+      Alpha: 0.25
+    - Class: rviz_default_plugins/Map
+      Name: Occupancy grid (/map)
+      Enabled: true
+      Topic:
+        Value: /map
+        Depth: 1
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+      Color Scheme: map
+      Alpha: 0.6
+      Draw Behind: true
+    - Class: rviz_default_plugins/Path
+      Name: Planned route (/tour/planned_route)
+      Enabled: true
+      Topic:
+        Value: /tour/planned_route
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+      Line Style: Billboards
+      Line Width: 0.05
+      Color: 255; 140; 0
+      Alpha: 0.9
+      Pose Style: None
+    - Class: rviz_default_plugins/Path
+      Name: Current leg (/tour/goal_path)
+      Enabled: true
+      Topic:
+        Value: /tour/goal_path
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+      Line Style: Billboards
+      Line Width: 0.08
+      Color: 255; 230; 0
+      Alpha: 1
+      Pose Style: None
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Stops and status (/tour/markers)
+      Enabled: true
+      Topic:
+        Value: /tour/markers
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/Odometry
+      Name: Robot pose (/odom_corrected)
+      Enabled: true
+      Topic:
+        Value: /odom_corrected
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+      Keep: 1
+      Shape:
+        Value: Arrow
+        Color: 255; 25; 0
+        Shaft Length: 0.35
+        Shaft Radius: 0.06
+        Head Length: 0.15
+        Head Radius: 0.12
+      Covariance:
+        Value: false
+    - Class: rviz_default_plugins/LaserScan
+      Name: Lidar (/scan, drawn with uncorrected odometry)
+      Enabled: false
+      Topic:
+        Value: /scan
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+      Size (m): 0.04
+      Style: Flat Squares
+      Color Transformer: FlatColor
+      Color: 0; 200; 255
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: map
+    Frame Rate: 30
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 70
+      X: 6
+      Y: 4.6
+      Angle: 0
+Window Geometry:
+  Width: 1100
+  Height: 900
