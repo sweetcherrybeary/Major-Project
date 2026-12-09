@@ -8,7 +8,7 @@
 
   Launch with:
     ros2 launch project1_reactive project1.launch.py world:=tour_building \
-        x:=0.55 y:=0.85 yaw:=0
+        x:=0.55 y:=0.85 yaw:=3.1416
 -->
 <sdf version="1.8">
   <world name="tour_building">
