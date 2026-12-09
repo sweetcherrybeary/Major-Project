@@ -7,7 +7,7 @@ find shortest paths with A*, and give the scheduler a travel-time matrix.
 
 | Plan step | Where |
 | --- | --- |
-| Load YAML, rasterize walls at 0.1 m, inflate by 0.27 m (robot radius 0.17 + 0.10 margin); hall segments kept as rectangles that can be blocked | `project1_reactive/tour/building.py` (`Building.grid(blocked)`, cached per blocked set; inflation done with NumPy instead of SciPy) |
+| Load YAML, rasterize walls at 0.1 m, inflate by 0.27 m (robot radius 0.17 + 0.10 margin; raised to 0.45 m in B5, see below); hall segments kept as rectangles that can be blocked | `project1_reactive/tour/building.py` (`Building.grid(blocked)`, cached per blocked set; inflation done with NumPy instead of SciPy) |
 | 8-connected A* with octile heuristic and `heapq`; returns waypoints and length in meters; line-of-sight shortcut; waypoints resampled at most 1 m apart | `project1_reactive/tour/astar.py` (`plan_path`) |
 | Travel time = length x S / robot speed x per-segment `leg_multiplier`; matrix among start, stops and end cached; after a block only the robot's row is recomputed | `astar.py` (`TravelModel`) |
 | Benchmark one A* call | `tools/benchmark_astar.py` (numbers below) |
@@ -50,3 +50,12 @@ under 1 s (the worst full recompute after a block is about 0.1 s).
 | Waypoints never leave free space | `test_waypoints_are_free_and_close_together`, `test_paths_keep_the_inflation_clearance` |
 | Detour rule (every single block leaves every stop reachable) | `test_any_single_blockage_keeps_every_stop_reachable` |
 | Planning is fast | `test_one_plan_path_call_is_fast` |
+
+## Later change (B5): inflation 0.45 m
+
+Gazebo runs showed paths at 0.29 m from walls bring the robot inside the zone
+where Avoid and Escape take over (0.47 m from its center), so it went back
+and forth at junctions. `inflation_m` is now 0.45 in `building.yaml`; paths
+stay at least 0.49 m from walls, every stop stays reachable with any single
+hall blocked, and the tests above pass unchanged. See
+`Docs/B5_gazebo_demo.md`.
