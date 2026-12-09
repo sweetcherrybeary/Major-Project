@@ -1,0 +1,110 @@
+# building_repf.yaml — PHYSICAL TurtleBot 4 version of the REPF B4 Robotics Lab map
+#
+# Same walls, halls and stops as the Gazebo lab map, with real-robot timing:
+# robot_speed_mps 0.12 (forward_speed 0.15 minus turns), turn_overhead_s 12, and
+# budgets [25, 35, 50] so the required-only tour still fits the smallest budget.
+# Use with:  ros2 launch project1_reactive tour_robot.launch.py \
+#              building_file:=<share>/config/building_repf.yaml budget_min:=25 namespace:=/<ns>
+# START MARK: the spawn pose below (x 1.95, y 15.50, facing west) is where the robot must
+# stand, undocked, when tour/start is published (frame_mode: here).
+#
+# --- original notes ---
+#
+# Units: meters, radians, tour-seconds. Origin (0, 0) is the lab's south-west inside corner;
+# +x points east, +y points north (up on the floor plan), yaw 0 faces east.
+#
+# APPROXIMATE MAP. The floor plan has no scale, so sizes were estimated from the plan's
+# proportions and the 2 ft (0.61 m) ceiling tiles / light rows in the photos. Before trusting
+# the numbers on the real robot, tape-measure and correct these (all in meters):
+#   1. room width (x, E-W ~10.0) and length (y, N-S ~17.0)
+#   2. the enclosed NE room (x 4.6-10.0, y 12.0-17.0)
+#   3. the robot-city arena + lockers island (x 1.6-4.6, y 4.0-9.0)
+#   4. the central table island (x 6.1-8.4, y 4.0-9.0)
+#   5. the double doors on the north wall (x ~2.4) and the east door (y ~2.5)
+# Then re-run:  python3 tools/calibrate.py  and  python3 tools/make_world.py
+#
+# Layout (north up). Aisles between furniture islands act as the "halls":
+#
+#   y=17 +--------------doors--+---------------------+
+#        |   entrance lobby    |   enclosed NE room  |
+#   y=12 |         S1          +---------------------+
+#        |  S8     H_N1      | N |       H_N2     S5 |
+#    y=9 NW------+-----------+---+---------+---------NE
+#        |       |  arena +  |   | central |         |
+#       H_W  S2  |  lockers  |H_X| tables  |  H_E S4 |
+#        |       |  (A)      |S6 |  (B)    |         |
+#    y=4 SW------+-----------+---+---------+---------SE
+#        |     H_S1     S9   | S |    H_S2       S10 east door
+#        |  S3 docks         |   |   S7 instructor   |
+#    y=0 +-------------------+---+-------------------+
+#       x=0                 4.6 6.1                 10
+#
+# Checked with tools/calibrate.py (0.1 m grid, 0.45 m inflation, 15 tour-s per meter);
+#   shortest all-stops tour 49.9 m = 12.5 tour-min of driving
+#   required-only core tour  8.5 min  (target <= 9.0, i.e. 60% of the 15-min budget)
+#   all stops, core talks   25.1 min  (target ~25)
+#   all stops, full talks   39.9 min  (target ~40)
+#   blocking any one segment leaves every stop reachable (detour +0.0 to +8.8 m)
+
+name: tour_building
+version: 1
+
+time_scale: 3            # tour seconds per wall second (D5)
+robot_speed_mps: 0.12    # effective real-robot speed incl. turns (robot_params forward_speed 0.15)
+turn_overhead_s: 12      # tour seconds per stop on the real robot (slowing, turning to the talk heading)
+reserve_fraction: 0.03   # safety reserve kept free in every plan (A3)
+grid_resolution_m: 0.10
+inflation_m: 0.45        # >= robot radius 0.17 + reflex distance 0.3048 (+ grid rounding) (B5)
+
+budgets_min: [25, 35, 50]   # real robot: required-only core tour is ~12 tour-min
+
+bounds: {x_min: 0.0, y_min: 0.0, x_max: 10.0, y_max: 17.0}
+
+# Walls and furniture are solid axis-aligned rectangles: [x_min, y_min, x_max, y_max].
+walls:
+  - {id: outer_south, rect: [0.0, 0.0, 10.0, 0.1]}
+  - {id: outer_north, rect: [0.0, 16.9, 10.0, 17.0]}
+  - {id: outer_west,  rect: [0.0, 0.0, 0.1, 17.0]}
+  - {id: outer_east,  rect: [9.9, 0.0, 10.0, 17.0]}
+  - {id: ne_room,     rect: [4.6, 12.0, 10.0, 17.0]}   # enclosed room in the NE corner
+  - {id: island_a,    rect: [1.6, 4.0, 4.6, 9.0]}      # PVC robot-city arena + tall lockers
+  - {id: island_b,    rect: [6.1, 4.0, 8.4, 9.0]}      # central work tables
+
+# Junctions sit at aisle centerlines where aisles meet.
+junctions:
+  SW: [0.85, 2.0]
+  S:  [5.35, 2.0]
+  SE: [9.15, 2.0]
+  NW: [0.85, 10.5]
+  N:  [5.35, 10.5]
+  NE: [9.15, 10.5]
+
+# `area` is the floor the segment covers; `block` is where a blockage (people, a cart, a
+# robot left on the floor) appears when the segment is blocked: a wall across the aisle,
+# placed away from every stop so each stop stays reachable from one side.
+segments:
+  - {id: H_S1, from: SW, to: S,  area: [0.1, 0.1, 4.6, 4.0],  block: [1.8, 0.1, 2.0, 4.0]}
+  - {id: H_S2, from: S,  to: SE, area: [4.6, 0.1, 9.9, 4.0],  block: [6.3, 0.1, 6.5, 4.0]}
+  - {id: H_W,  from: SW, to: NW, area: [0.1, 4.0, 1.6, 9.0],  block: [0.1, 4.6, 1.6, 4.8]}
+  - {id: H_X,  from: S,  to: N,  area: [4.6, 4.0, 6.1, 9.0],  block: [4.6, 8.0, 6.1, 8.2]}
+  - {id: H_E,  from: SE, to: NE, area: [8.4, 4.0, 9.9, 9.0],  block: [8.4, 8.0, 9.9, 8.2]}
+  - {id: H_N1, from: NW, to: N,  area: [0.1, 9.0, 4.6, 16.9], block: [2.9, 9.0, 3.1, 12.0]}
+  - {id: H_N2, from: N,  to: NE, area: [4.6, 9.0, 9.9, 12.0], block: [6.3, 9.0, 6.5, 12.0]}
+
+# The tour starts and ends just inside the north double doors; the dock sits west of it.
+entrance: {stop: S1, x: 2.40, y: 15.50, yaw: 1.5708}
+spawn:    {x: 1.95, y: 15.50, yaw: 3.1416}   # facing the dock (west): the undock backs into the open lobby
+
+# value: points for finishing at least the core talk (D2). A full talk adds 0.5 x value.
+# core_talk_s / full_talk_s: talk lengths in tour seconds.
+stops:
+  - {id: S1,  name: "Lab entrance (north doors)", segment: H_N1, x: 2.40, y: 15.50, yaw: 1.5708,  value: 5,  required: true,  core_talk_s: 60,  full_talk_s: 135}
+  - {id: S2,  name: "Robot city arena",           segment: H_W,  x: 0.85, y: 6.50,  yaw: 0.0,     value: 10, required: true,  core_talk_s: 90,  full_talk_s: 210}
+  - {id: S3,  name: "TurtleBot docks",            segment: H_S1, x: 3.00, y: 0.90,  yaw: -1.5708, value: 8,  required: false, core_talk_s: 60,  full_talk_s: 165}
+  - {id: S4,  name: "Workstations",               segment: H_E,  x: 9.15, y: 6.50,  yaw: 0.0,     value: 7,  required: false, core_talk_s: 90, full_talk_s: 180}
+  - {id: S5,  name: "Whiteboard",                 segment: H_N2, x: 8.50, y: 11.00, yaw: 1.5708,  value: 4,  required: false, core_talk_s: 60,  full_talk_s: 135}
+  - {id: S6,  name: "Central work tables",        segment: H_X,  x: 5.35, y: 6.50,  yaw: 0.0,     value: 6,  required: false, core_talk_s: 90, full_talk_s: 180}
+  - {id: S7,  name: "Instructor station",         segment: H_S2, x: 7.50, y: 0.90,  yaw: -1.5708, value: 5,  required: false, core_talk_s: 75,  full_talk_s: 150}
+  - {id: S8,  name: "Tape-line test track",       segment: H_N1, x: 2.40, y: 10.50, yaw: 0.0,     value: 8,  required: true,  core_talk_s: 60,  full_talk_s: 165}
+  - {id: S9,  name: "Parts lockers",              segment: H_S1, x: 4.00, y: 3.30,  yaw: 1.5708,  value: 3,  required: false, core_talk_s: 60,  full_talk_s: 135}
+  - {id: S10, name: "East door",                  segment: H_S2, x: 9.20, y: 2.50,  yaw: 0.0,     value: 4,  required: false, core_talk_s: 75,  full_talk_s: 150}
